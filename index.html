@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小花老師的 SEL 情緒大富翁（低年級友善版）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 細微手繪紙張紋理濾鏡（SVG Noise Overlay） -->
+  <svg class="paper-grain-svg" aria-hidden="true">
+    <filter id="paper-noise">
+      <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+    <rect width="100%" height="100%" filter="url(#paper-noise)" opacity="0.055"></rect>
+  </svg>
+
+  <!-- 特效飛行層（飛翔星星、提示橫幅） -->
+  <div id="fx-layer" aria-hidden="true"></div>
+  <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- =========================================================
+       畫面一：開局設定與班級存檔畫面
+       ========================================================= -->
+  <main id="setup-screen" class="screen active">
+    <div class="setup-shell">
+      <!-- 頂部繪本標頭 -->
+      <header class="setup-header">
+        <div class="setup-mascot-wrap" id="setup-mascot"></div>
+        <div class="setup-title-box">
+          <div class="title-badges">
+            <span class="pill-badge badge-orange">🌻 低年級友善版</span>
+            <span class="pill-badge badge-green">🖐️ 教室觸控大螢幕專用</span>
+          </div>
+          <h1>小花老師的 SEL 情緒大富翁</h1>
+          <p class="setup-subtitle">一起認識心情、練習平靜魔法，把星星送給大家守護的小夥伴！</p>
+        </div>
+        <div class="setup-top-actions">
+          <button type="button" class="btn-outline btn-sm" id="btn-setup-sound" title="切換音效">🔊 音效開</button>
+          <button type="button" class="btn-outline btn-sm" id="btn-setup-admin">⚙️ 題庫後台</button>
+        </div>
+      </header>
+
+      <!-- 雙欄設定卡片 -->
+      <div class="setup-grid">
+        <!-- 左欄：班級存檔與組別設定 -->
+        <section class="storybook-card setup-card">
+          <div class="card-section-title">
+            <span class="section-icon">📚</span>
+            <h2>1. 選擇班級存檔</h2>
+            <div class="save-io-group">
+              <button type="button" class="btn-chip" id="btn-export-saves" title="匯出所有班級存檔 JSON">📤 匯出存檔</button>
+              <button type="button" class="btn-chip" id="btn-import-saves" title="匯入班級存檔 JSON">📥 匯入存檔</button>
+              <input type="file" id="input-import-saves" accept=".json" hidden />
+            </div>
+          </div>
+
+          <div id="class-slot-list" class="class-slot-list"></div>
+
+          <div class="add-class-row">
+            <input type="text" id="new-class-input" class="storybook-input" placeholder="輸入新班級名稱（例：103班）" maxlength="14" />
+            <button type="button" class="btn-secondary" id="btn-add-class">＋ 新增班級</button>
+          </div>
+
+          <!-- 續玩提示條 -->
+          <div id="resume-box" class="resume-box hidden">
+            <div class="resume-info">
+              <strong id="resume-title">上次進度已自動保存！</strong>
+              <span id="resume-detail"></span>
+            </div>
+            <button type="button" class="btn-mint btn-lg" id="btn-resume-game">▶️ 繼續上次進度</button>
+          </div>
+
+          <hr class="hand-divider" />
+
+          <div class="card-section-title">
+            <span class="section-icon">🐾</span>
+            <h2>2. 小組人數與隊名</h2>
+            <div class="team-count-selector" id="team-count-selector">
+              <button type="button" class="count-btn" data-count="1" id="count-btn-1">1組</button>
+              <button type="button" class="count-btn" data-count="2">2組</button>
+              <button type="button" class="count-btn active" data-count="3">3組</button>
+              <button type="button" class="count-btn" data-count="4">4組</button>
+            </div>
+          </div>
+          <div id="team-names-grid" class="team-names-grid"></div>
+        </section>
+
+        <!-- 右欄：遊戲模式、共同守護目標與目標星數 -->
+        <section class="storybook-card setup-card">
+          <div class="card-section-title">
+            <span class="section-icon">🤝</span>
+            <h2>3. 選擇遊戲模式</h2>
+          </div>
+          <div class="mode-choice-grid">
+            <button type="button" class="choice-card active" data-mode="coop" id="mode-coop">
+              <span class="rec-tag">低年級推薦</span>
+              <div class="choice-emoji">🌈</div>
+              <div class="choice-title">全班合作模式</div>
+              <div class="choice-desc">每一組拿到的星星都一起餵養中央夥伴，全班同心協力破關！</div>
+            </button>
+            <button type="button" class="choice-card" data-mode="versus" id="mode-versus">
+              <div class="choice-emoji">🏆</div>
+              <div class="choice-title">班級對抗模式</div>
+              <div class="choice-desc">2～4 組各自累積星星能量，也能隨時「借光／互相鼓勵」加分！</div>
+            </button>
+          </div>
+
+          <div class="card-section-title" style="margin-top: 14px;">
+            <span class="section-icon">🗳️</span>
+            <h2>4. 全班投票：共同守護目標</h2>
+          </div>
+          <div class="goal-choice-grid">
+            <button type="button" class="choice-card goal-card active" data-goal="tree" id="goal-tree">
+              <div class="goal-preview-svg" id="preview-tree-svg"></div>
+              <div class="choice-title">幫小花樹開花</div>
+              <div class="choice-desc">光禿小樹 → 發芽 → 含苞 → 開滿太陽花</div>
+            </button>
+            <button type="button" class="choice-card goal-card" data-goal="monster" id="goal-monster">
+              <div class="goal-preview-svg" id="preview-monster-svg"></div>
+              <div class="choice-title">餵養情緒小怪獸</div>
+              <div class="choice-desc">餓扁灰雲獸 → 變圓變彩色 → 戴皇冠進化</div>
+            </button>
+          </div>
+
+          <div class="target-star-bar">
+            <div class="target-label">
+              <span>⭐ 破關目標星數：</span>
+              <small>（可依上課時間調整，隨時可提前結算）</small>
+            </div>
+            <div class="stepper">
+              <button type="button" class="stepper-btn" id="btn-target-minus">－</button>
+              <span class="stepper-val" id="target-stars-val">20</span>
+              <button type="button" class="stepper-btn" id="btn-target-plus">＋</button>
+            </div>
+          </div>
+
+          <div class="start-cta-row">
+            <button type="button" class="btn-primary btn-xl" id="btn-start-new">
+              🎲 開始新冒險！
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       畫面二：24 格觸控大螢幕主棋盤畫面
+       ========================================================= -->
+  <main id="game-screen" class="screen">
+    <div id="board-grid" class="board-grid">
+      <!-- 24 個棋盤格由 app.js 動態定位於外圍 8x6 環狀格線 -->
+
+      <!-- 中央超大互動舞台（佔據 col 2~7, row 2~5） -->
+      <section class="board-center" id="board-center">
+        <!-- 頂部狀態與老師低調工具列 -->
+        <header class="center-topbar">
+          <div class="center-meta-left">
+            <span class="class-tag" id="hud-class-name">101班</span>
+            <span class="mode-tag" id="hud-mode-label">全班合作</span>
+            <span class="filter-tag hidden" id="hud-filter-badge">精選類別</span>
+          </div>
+
+          <!-- 中央進度條（星星能量槽） -->
+          <div class="star-progress-wrap" id="star-progress-wrap">
+            <div class="star-progress-text">
+              <span class="star-icon-pulse">⭐</span>
+              <strong id="hud-stars-now">0</strong>
+              <span>/</span>
+              <span id="hud-stars-target">20</span>
+              <span class="stage-name-pill" id="hud-stage-label">小樹等待發芽</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="hud-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- 角落低調老師工具鈕 -->
+          <div class="teacher-corner">
+            <button type="button" class="icon-corner-btn" id="btn-sound-toggle" title="切換音效">🔊</button>
+            <button type="button" class="icon-corner-btn" id="btn-teacher-drawer" title="老師輔助工具列">👩‍🏫</button>
+            <button type="button" class="icon-corner-btn" id="btn-open-admin" title="老師題庫管理後台">⚙️</button>
+          </div>
+        </header>
+
+        <!-- 中間主視覺：小花老師 + 共同守護目標（小花樹 / 情緒小怪獸） -->
+        <div class="center-stage">
+          <!-- 左側：小花老師鼓勵區 -->
+          <div class="teacher-guide-box">
+            <div class="speech-bubble" id="mascot-speech">
+              準備好擲骰子了嗎？一起出發收集情緒星星吧！
+            </div>
+            <div class="board-mascot-svg" id="board-mascot-svg"></div>
+          </div>
+
+          <!-- 右側核心：共同守護大目標（飛翔星星終點） -->
+          <div class="goal-stage-box" id="goal-target-anchor">
+            <div class="goal-aura"></div>
+            <div class="goal-artwork" id="goal-artwork"></div>
+            <div class="goal-caption" id="goal-caption">小花樹努力長大中！</div>
+          </div>
+        </div>
+
+        <!-- 隊伍能量列（點按可看目前輪到誰，對抗模式顯示各組星星） -->
+        <div class="teams-strip" id="teams-strip"></div>
+
+        <!-- 螢幕中下方：低年級觸控友善操作區 -->
+        <footer class="center-controls">
+          <div class="current-turn-pill" id="current-turn-pill">
+            <span class="turn-dot" id="turn-dot"></span>
+            <span>輪到：<strong id="turn-team-name">太陽組</strong></span>
+          </div>
+
+          <button type="button" class="dice-roll-btn" id="btn-roll-dice">
+            <span class="dice-cube" id="dice-display">
+              <svg viewBox="0 0 64 64" class="dice-svg">
+                <rect x="4" y="4" width="56" height="56" rx="14" fill="#FFFDF8" stroke="#4B3526" stroke-width="4.5" />
+                <circle cx="20" cy="20" r="5" fill="#E87A47" />
+                <circle cx="44" cy="20" r="5" fill="#E87A47" />
+                <circle cx="32" cy="32" r="5" fill="#E87A47" />
+                <circle cx="20" cy="44" r="5" fill="#E87A47" />
+                <circle cx="44" cy="44" r="5" fill="#E87A47" />
+              </svg>
+            </span>
+            <span class="dice-btn-text" id="dice-btn-text">點我擲骰子！</span>
+          </button>
+
+          <button type="button" class="btn-outline btn-skip-turn" id="btn-next-turn" title="手動換下一組">
+            ⏭️ 換下一組
+          </button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- 角落浮動：老師輔助工具列 -->
+    <aside id="teacher-drawer" class="teacher-drawer hidden" aria-label="老師工具列">
+      <div class="drawer-header">
+        <h3>👩‍🏫 老師小幫手工具列</h3>
+        <button type="button" class="btn-close-sm" id="btn-close-drawer">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-quick-grid">
+          <button type="button" class="drawer-action-btn action-angel" id="btn-angel-star">
+            👼 暖心小天使 +1 星
+          </button>
+          <button type="button" class="drawer-action-btn action-finish" id="btn-early-victory">
+            🎉 召喚終點結算
+          </button>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-label">⭐ 手動調整星星數</div>
+          <div id="drawer-star-controls" class="drawer-control-list"></div>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-label">🐾 手動移動棋子</div>
+          <div class="drawer-move-row">
+            <select id="drawer-move-team" class="storybook-select"></select>
+            <button type="button" class="btn-chip" id="btn-manual-back">◀ 退1格</button>
+            <button type="button" class="btn-chip" id="btn-manual-fwd">進1格 ▶</button>
+          </div>
+          <div class="drawer-move-row" style="margin-top:6px;">
+            <select id="drawer-jump-tile" class="storybook-select"></select>
+            <button type="button" class="btn-secondary btn-sm" id="btn-manual-jump">跳到這格</button>
+          </div>
+        </div>
+
+        <div class="drawer-footer-links">
+          <button type="button" class="btn-outline btn-sm" id="btn-drawer-admin">⚙️ 題庫管理後台</button>
+          <button type="button" class="btn-outline btn-sm" id="btn-back-setup">🏠 回開局設定</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- =========================================================
+       彈窗一：互動題目卡（一般題／偵探題／果園放鬆／是非／機會命運）
+       ========================================================= -->
+  <div id="question-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card question-card" id="question-card-box">
+      <!-- 卡片頂部類別條 -->
+      <div class="q-header" id="q-header">
+        <div class="q-header-left">
+          <span class="q-cat-icon" id="q-cat-icon"></span>
+          <div>
+            <div class="q-cat-name" id="q-cat-name">情緒小偵探</div>
+            <div class="q-cat-sub" id="q-cat-sub">翻線索猜情緒</div>
+          </div>
+        </div>
+        <div class="q-header-right">
+          <button type="button" class="btn-tts" id="btn-tts-read">
+            <span class="tts-icon">🔊</span> 唸給我聽
+          </button>
+          <button type="button" class="btn-close-circle" id="btn-close-question" title="關閉題卡">✕</button>
+        </div>
+      </div>
+
+      <!-- 卡片主要內容區（依題型動態渲染） -->
+      <div class="q-body" id="q-body"></div>
+
+      <!-- 卡片底部：老師 3 段式星星評分列 ＋ 求救愛心鈕 -->
+      <div class="q-footer" id="q-footer">
+        <div class="q-mascot-mini" id="q-mascot-mini"></div>
+
+        <div class="rating-zone">
+          <div id="borrow-light-bar" class="borrow-light-bar hidden">
+            <label class="borrow-check">
+              <input type="checkbox" id="chk-borrow-light" />
+              <span>🤝 同時啟動「借光鼓勵」送 1 顆星給：</span>
+            </label>
+            <select id="select-borrow-team" class="storybook-select select-compact"></select>
+          </div>
+          <div class="rating-buttons" id="rating-buttons">
+            <button type="button" class="rate-btn rate-1" data-stars="1">
+              <span class="rate-stars">⭐</span>
+              <span class="rate-label">勇敢嘗試 (+1)</span>
+            </button>
+            <button type="button" class="rate-btn rate-2" data-stars="2">
+              <span class="rate-stars">⭐⭐</span>
+              <span class="rate-label">說得很棒 (+2)</span>
+            </button>
+            <button type="button" class="rate-btn rate-3" data-stars="3">
+              <span class="rate-stars">⭐⭐⭐</span>
+              <span class="rate-label">全班尖叫超讚 (+3)</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="btn-help-heart" id="btn-help-heart" title="需要幫忙嗎？">
+          <span class="heart-ico">💖</span>
+          <span>求救</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       彈窗二：求救愛心小幫手
+       ========================================================= -->
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card help-card">
+      <div class="modal-top-bar">
+        <h3>💖 小花老師求救站</h3>
+        <button type="button" class="btn-close-circle" id="btn-close-help">✕</button>
+      </div>
+      <p class="help-intro">不知道怎麼回答也沒關係喔！選一個小魔法來幫忙吧：</p>
+      <div class="help-options" id="help-options-view">
+        <button type="button" class="help-choice-btn" id="btn-help-friend">
+          <span class="help-big-ico">🤝</span>
+          <strong>請好朋友提示</strong>
+          <span>邀請別組或旁邊的好朋友給你一個點子！（對抗模式可一起借光加星）</span>
+        </button>
+        <button type="button" class="help-choice-btn" id="btn-help-hint">
+          <span class="help-big-ico">💡</span>
+          <strong>偷看 2 選 1 小提示</strong>
+          <span>小花老師偷偷告訴你兩個方向，選一個說說看！</span>
+        </button>
+      </div>
+      <div id="help-result-box" class="help-result-box hidden"></div>
+      <div class="help-footer">
+        <button type="button" class="btn-primary" id="btn-help-ok">我知道了，回去答題！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       彈窗三：老師題庫管理後台
+       ========================================================= -->
+  <div id="admin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card admin-card">
+      <div class="modal-top-bar">
+        <h3>⚙️ 老師題庫管理後台</h3>
+        <button type="button" class="btn-close-circle" id="btn-close-admin">✕</button>
+      </div>
+
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab active" data-tab="filter">✅ 今日啟用類別</button>
+        <button type="button" class="admin-tab" data-tab="editor">📝 題庫新增與編輯</button>
+        <button type="button" class="admin-tab" data-tab="io">💾 匯出／匯入與重置</button>
+      </div>
+
+      <!-- Tab 1: 今日啟用類別 -->
+      <div class="admin-panel active" id="admin-panel-filter">
+        <p class="admin-desc">勾選今天課程想玩的題目類別！棋盤會自動調整成今日精選類別，抽題也不會抽到未勾選的類別喔。</p>
+        <div class="quick-filter-presets">
+          <button type="button" class="btn-chip" id="preset-all-cats">✨ 全部開啟（預設 24 格）</button>
+          <button type="button" class="btn-chip" id="preset-det-orc">🔍 情緒偵探 ＋ 果園放鬆</button>
+          <button type="button" class="btn-chip" id="preset-calm-pack">🌿 平靜降溫專場</button>
+        </div>
+        <div id="admin-category-toggles" class="admin-cat-grid"></div>
+      </div>
+
+      <!-- Tab 2: 題庫新增／編輯／刪除 -->
+      <div class="admin-panel" id="admin-panel-editor">
+        <div class="admin-editor-toolbar">
+          <label>選擇題庫類別：
+            <select id="admin-cat-select" class="storybook-select"></select>
+          </label>
+          <button type="button" class="btn-primary btn-sm" id="btn-admin-new-q">＋ 新增題目</button>
+        </div>
+        <div id="admin-q-form-wrap" class="admin-q-form-wrap hidden"></div>
+        <div id="admin-q-list" class="admin-q-list"></div>
+      </div>
+
+      <!-- Tab 3: JSON 匯出／匯入／還原 -->
+      <div class="admin-panel" id="admin-panel-io">
+        <div class="io-card-grid">
+          <div class="io-box">
+            <h4>📤 匯出題庫 JSON</h4>
+            <p>將目前所有自訂與內建題庫下載成 JSON 檔案，方便分享給其他老師或備份。</p>
+            <button type="button" class="btn-secondary" id="btn-export-questions">下載題庫檔 (.json)</button>
+          </div>
+          <div class="io-box">
+            <h4>📥 匯入題庫 JSON</h4>
+            <p>匯入老師製作或備份的 JSON 題庫檔（會完整套用至目前題庫）。</p>
+            <button type="button" class="btn-mint" id="btn-import-questions">選擇 JSON 檔案匯入</button>
+            <input type="file" id="input-import-questions" accept=".json" hidden />
+          </div>
+          <div class="io-box io-box-warn">
+            <h4>🔄 恢復內建預設題庫</h4>
+            <p>將題庫還原成小花老師原本內建的 9 大類低年級題目與機會命運卡。</p>
+            <button type="button" class="btn-outline" id="btn-reset-questions">恢復預設題庫</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       彈窗四：破關慶祝 ＆ 下課前收心儀式
+       ========================================================= -->
+  <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <canvas id="celebration-canvas" class="celebration-canvas" aria-hidden="true"></canvas>
+    <div class="modal-card victory-card" id="victory-card">
+      <!-- 破關主視圖 -->
+      <div id="victory-main-view">
+        <div class="victory-ribbon">🎉 太棒了！全班破關成功！ 🎉</div>
+        <h2 class="victory-badge-title" id="victory-class-award">太陽花溫柔守護隊</h2>
+        <div class="victory-stage">
+          <div class="victory-goal-art" id="victory-goal-art"></div>
+          <div class="victory-mascot-art" id="victory-mascot-art"></div>
+        </div>
+        <div class="victory-summary" id="victory-summary"></div>
+        <div class="victory-actions">
+          <button type="button" class="btn-mint btn-xl" id="btn-start-cooldown">
+            🌸 下課前小挑戰：聞花香、吹泡泡
+          </button>
+          <div class="victory-sub-actions">
+            <button type="button" class="btn-outline" id="btn-victory-continue">繼續留在棋盤</button>
+            <button type="button" class="btn-secondary" id="btn-victory-replay">🔄 再玩一局</button>
+            <button type="button" class="btn-outline" id="btn-victory-home">🏠 回開局設定</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下課前收心儀式：聞花香、吹泡泡 -->
+      <div id="cooldown-view" class="cooldown-view hidden">
+        <div class="cooldown-tag">🌿 下課收心魔法時間</div>
+        <h2 id="cooldown-title">一起深呼吸，把開心的能量收進心裡～</h2>
+        <div class="cooldown-stage" id="cooldown-stage">
+          <div class="breath-circle" id="cooldown-circle">
+            <div class="breath-inner" id="cooldown-inner">🌻</div>
+          </div>
+          <div class="cooldown-bubbles" id="cooldown-bubbles"></div>
+        </div>
+        <p class="cooldown-prompt" id="cooldown-prompt">準備好了嗎？我們一起聞一聞太陽花香，再慢慢吹出透明大泡泡！</p>
+        <div class="cooldown-controls">
+          <button type="button" class="btn-primary btn-lg" id="btn-run-breath">🌬️ 開始聞花香、吹泡泡</button>
+          <button type="button" class="btn-outline" id="btn-cooldown-back">返回慶祝畫面</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
