@@ -1,7 +1,7 @@
 /**
- * 小花老師的 SEL 情緒大富翁（低年級友善版）
- * 主程式邏輯：SVG 繪本角色庫、Web Audio 音效合成、Web Speech 語音朗讀、
- * 24 格棋盤引擎、雙模式與自動存檔、特效動畫、老師題庫管理後台
+ * 小花老師的 SEL 情緒大富翁：方塊島大冒險
+ * 沿用原本 HTML / CSS / JS 架構與存檔相容格式，升級為立體方塊島視覺、
+ * 8 位玩家方塊造型選擇、小花老師引導立姿、4 階段底座對齊成長夥伴與立體積木棋盤。
  */
 
 (() => {
@@ -11,401 +11,237 @@
     SAVES: 'sel_monopoly_saves_v1',
     BANK: 'sel_monopoly_bank_v1',
     ENABLED: 'sel_monopoly_enabled_v1',
-    ACTIVE_CLASS: 'sel_monopoly_active_class_v1'
+    ACTIVE_CLASS: 'sel_monopoly_active_class_v1',
+    ZHUYIN: 'sel_monopoly_zhuyin_v1'
   };
 
   const ALL_PLAYABLE_CATS = Object.keys(CATEGORY_META);
 
+  // 8 位玩家可選方塊造型（取自 players.png 扣除正中央小花老師）
+  const PLAYER_AVATARS = [
+    { id: 'red_jacket',      name: '紅外套',   color: '#E85347', bg: '#FFE6E4' },
+    { id: 'blue_headphones', name: '藍耳機',   color: '#2B8AE2', bg: '#DFF1FF' },
+    { id: 'green_dino',      name: '綠恐龍',   color: '#52B736', bg: '#E3F8DC' },
+    { id: 'purple_cat',      name: '紫貓耳',   color: '#8C52D9', bg: '#EFE3FF' },
+    { id: 'yellow_helmet',   name: '黃安全帽', color: '#E09B12', bg: '#FFF3CF' },
+    { id: 'green_jacket',    name: '綠外套',   color: '#219A78', bg: '#DAF6EE' },
+    { id: 'pink_bunny',      name: '粉兔耳',   color: '#E6679A', bg: '#FFE3EE' },
+    { id: 'space_suit',      name: '太空裝',   color: '#465A75', bg: '#E3EAF4' }
+  ];
+
+  const DEFAULT_TEAM_AVATARS = ['red_jacket', 'blue_headphones', 'green_dino', 'purple_cat'];
+
+  function getAvatarMeta(avatarId) {
+    return PLAYER_AVATARS.find(a => a.id === avatarId) || PLAYER_AVATARS[0];
+  }
+
+  function getTeamAvatarId(team, idx = 0) {
+    if (team && team.avatarId && PLAYER_AVATARS.some(a => a.id === team.avatarId)) {
+      return team.avatarId;
+    }
+    return DEFAULT_TEAM_AVATARS[idx % DEFAULT_TEAM_AVATARS.length];
+  }
+
+  // 各題型立體積木固定配色（明亮頂面 ＋ 較深積木側面）
+  const TILE_BLOCK_PALETTE = {
+    start:     { top: '#FFE15D', side: '#C98200' },
+    detective: { top: '#FFD8C2', side: '#D16C3D' },
+    orchard:   { top: '#FFE4A8', side: '#C98B2B' },
+    recharge:  { top: '#CEF2C8', side: '#469C3B' },
+    solve:     { top: '#CBEBFF', side: '#2A7EC2' },
+    calm:      { top: '#C7F0DF', side: '#2D8A6B' },
+    happy:     { top: '#FFF0A6', side: '#CCA019' },
+    drama:     { top: '#FFD4E2', side: '#C95A82' },
+    warmth:    { top: '#FFE0C7', side: '#D47335' },
+    truefalse: { top: '#D4E4FF', side: '#456EB8' },
+    chance:    { top: '#FFE999', side: '#CC8D14' },
+    fate:      { top: '#E9D9FF', side: '#7A54B5' }
+  };
+
   // =========================================================================
-  // 一、繪本風 SVG 向量圖庫（#4B3526 深咖啡圓角線條，絕不使用死黑）
+  // 一、方塊島圖像與教學圖示庫（沿用原有 SVG.* 介面名稱確保一致性）
   // =========================================================================
   const SVG = {
-    /** 小花老師吉祥物（支援 happy / cheer / thinking / surprise / calm / encourage） */
+    /** 小花老師引導者（使用原創方塊立姿，搭配表情符號與動作表達心情變化） */
     mascot(mood = 'happy') {
-      const petals = [];
-      for (let i = 0; i < 10; i++) {
-        const angle = i * 36;
-        petals.push(
-          `<ellipse cx="100" cy="36" rx="18" ry="26" fill="#E87A47" stroke="#4B3526" stroke-width="5" transform="rotate(${angle} 100 92)"/>`
-        );
-      }
-
-      let eyesAndMouth = '';
-      if (mood === 'cheer') {
-        eyesAndMouth = `
-          <path d="M72 86 Q80 76 88 86" fill="none" stroke="#4B3526" stroke-width="5" stroke-linecap="round"/>
-          <path d="M112 86 Q120 76 128 86" fill="none" stroke="#4B3526" stroke-width="5" stroke-linecap="round"/>
-          <path d="M88 104 Q100 121 112 104 Z" fill="#E87A47" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/>
-          <circle cx="34" cy="46" r="7" fill="#F4C344" stroke="#4B3526" stroke-width="3"/>
-          <circle cx="168" cy="46" r="7" fill="#F4C344" stroke="#4B3526" stroke-width="3"/>
-        `;
-      } else if (mood === 'surprise') {
-        eyesAndMouth = `
-          <circle cx="80" cy="86" r="6" fill="#4B3526"/>
-          <circle cx="120" cy="86" r="6" fill="#4B3526"/>
-          <ellipse cx="100" cy="110" rx="8" ry="10" fill="#E87A47" stroke="#4B3526" stroke-width="4.5"/>
-        `;
-      } else if (mood === 'thinking') {
-        eyesAndMouth = `
-          <circle cx="81" cy="86" r="5" fill="#4B3526"/>
-          <circle cx="121" cy="86" r="5" fill="#4B3526"/>
-          <path d="M90 108 Q100 104 111 108" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/>
-          <circle cx="165" cy="52" r="11" fill="#FFFDF8" stroke="#4B3526" stroke-width="4"/>
-          <text x="165" y="57" text-anchor="middle" font-size="14" font-weight="900" fill="#E87A47">?</text>
-        `;
-      } else if (mood === 'calm') {
-        eyesAndMouth = `
-          <path d="M72 86 Q80 94 88 86" fill="none" stroke="#4B3526" stroke-width="4.8" stroke-linecap="round"/>
-          <path d="M112 86 Q120 94 128 86" fill="none" stroke="#4B3526" stroke-width="4.8" stroke-linecap="round"/>
-          <path d="M91 108 Q100 115 109 108" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/>
-        `;
-      } else {
-        // happy / encourage
-        eyesAndMouth = `
-          <path d="M72 87 Q80 79 88 87" fill="none" stroke="#4B3526" stroke-width="4.8" stroke-linecap="round"/>
-          <path d="M112 87 Q120 79 128 87" fill="none" stroke="#4B3526" stroke-width="4.8" stroke-linecap="round"/>
-          <path d="M89 105 Q100 116 111 105" fill="none" stroke="#4B3526" stroke-width="4.8" stroke-linecap="round"/>
-          ${mood === 'encourage' ? '<path d="M160 54 C160 47 170 47 170 54 C170 61 160 68 160 68 C160 68 150 61 150 54 C150 47 160 47 160 54 Z" fill="#F2859B" stroke="#4B3526" stroke-width="3.5"/>' : ''}
-        `;
-      }
+      const moodBadge = {
+        happy: '',
+        cheer: '✨',
+        thinking: '💡',
+        surprise: '😮',
+        calm: '🌿',
+        encourage: '💖'
+      }[mood] || '';
 
       return `
-        <svg viewBox="0 0 200 205" aria-label="小花老師">
-          <!-- 太陽花瓣頭套 -->
-          <g>${petals.join('')}</g>
-          <!-- 黃底橘花短袖襯衫 + 手臂 -->
-          <path d="M55 152 Q42 162 46 180 L66 180 L68 156 Z" fill="#F4C344" stroke="#4B3526" stroke-width="5" stroke-linejoin="round"/>
-          <path d="M145 152 Q158 162 154 180 L134 180 L132 156 Z" fill="#F4C344" stroke="#4B3526" stroke-width="5" stroke-linejoin="round"/>
-          <rect x="64" y="146" width="72" height="50" rx="18" fill="#F4C344" stroke="#4B3526" stroke-width="5"/>
-          <!-- 襯衫上的小橘花 -->
-          <circle cx="75" cy="160" r="4" fill="#E87A47"/>
-          <circle cx="125" cy="160" r="4" fill="#E87A47"/>
-          <!-- 牛仔藍吊帶褲 -->
-          <path d="M74 148 L74 196 L126 196 L126 148 L115 148 L115 166 L85 166 L85 148 Z" fill="#5A87A8" stroke="#4B3526" stroke-width="5" stroke-linejoin="round"/>
-          <rect x="86" y="172" width="28" height="16" rx="6" fill="#6F9CBC" stroke="#4B3526" stroke-width="3.5"/>
-          <circle cx="79.5" cy="168" r="3.5" fill="#F4C344" stroke="#4B3526" stroke-width="2.2"/>
-          <circle cx="120.5" cy="168" r="3.5" fill="#F4C344" stroke="#4B3526" stroke-width="2.2"/>
-          <!-- 圓形白臉 -->
-          <circle cx="100" cy="94" r="48" fill="#FFFDF8" stroke="#4B3526" stroke-width="5.5"/>
-          <!-- 暖粉腮紅 -->
-          <ellipse cx="69" cy="101" rx="8.5" ry="5" fill="#F7B2A8" opacity="0.7"/>
-          <ellipse cx="131" cy="101" rx="8.5" ry="5" fill="#F7B2A8" opacity="0.7"/>
-          <!-- 表情 -->
-          ${eyesAndMouth}
-          <!-- 深咖啡色粗框方眼鏡 -->
-          <rect x="61" y="72" width="34" height="26" rx="8" fill="rgba(255,255,255,0.22)" stroke="#4B3526" stroke-width="5.2"/>
-          <rect x="105" y="72" width="34" height="26" rx="8" fill="rgba(255,255,255,0.22)" stroke="#4B3526" stroke-width="5.2"/>
-          <line x1="95" y1="84" x2="105" y2="84" stroke="#4B3526" stroke-width="5.2" stroke-linecap="round"/>
-        </svg>
+        <div class="mascot-sprite-wrap mascot-mood-${mood}">
+          <img src="assets/players/teacher_flower.png" alt="小花老師" class="mascot-sprite-img" draggable="false" />
+          ${moodBadge ? `<span class="mascot-mood-chip" aria-hidden="true">${moodBadge}</span>` : ''}
+        </div>
       `;
     },
 
-    /** 共同守護目標 A：小花樹（stage 0..3） */
+    /** 共同守護目標 A：方塊小花樹（stage 0..3，底座對齊） */
     flowerTree(stage = 0) {
-      const miniSun = (cx, cy, r = 13) => {
-        const ps = [];
-        for (let i = 0; i < 8; i++) {
-          ps.push(`<ellipse cx="${cx}" cy="${cy - r}" rx="${r * 0.42}" ry="${r * 0.65}" fill="#E87A47" stroke="#4B3526" stroke-width="2.5" transform="rotate(${i * 45} ${cx} ${cy})"/>`);
-        }
-        return `<g>${ps.join('')}<circle cx="${cx}" cy="${cy}" r="${r * 0.72}" fill="#F4C344" stroke="#4B3526" stroke-width="2.8"/><circle cx="${cx - 3}" cy="${cy - 1}" r="1.5" fill="#4B3526"/><circle cx="${cx + 3}" cy="${cy - 1}" r="1.5" fill="#4B3526"/><path d="M${cx - 3} ${cy + 3} Q${cx} ${cy + 6} ${cx + 3} ${cy + 3}" fill="none" stroke="#4B3526" stroke-width="2" stroke-linecap="round"/></g>`;
-      };
-
-      const canopy = stage >= 2
-        ? `<g>
-            <circle cx="110" cy="86" r="54" fill="#A8D8B9" stroke="#4B3526" stroke-width="5"/>
-            <circle cx="70" cy="100" r="36" fill="#A8D8B9" stroke="#4B3526" stroke-width="5"/>
-            <circle cx="150" cy="100" r="36" fill="#A8D8B9" stroke="#4B3526" stroke-width="5"/>
-            <circle cx="110" cy="88" r="50" fill="#A8D8B9"/>
-          </g>`
-        : '';
-
-      const sprouts = stage === 1
-        ? `<g>
-            <path d="M74 102 Q54 78 76 74 Q90 84 78 102 Z" fill="#A8D8B9" stroke="#4B3526" stroke-width="4.5"/>
-            <path d="M146 98 Q166 74 144 70 Q130 82 142 98 Z" fill="#A8D8B9" stroke="#4B3526" stroke-width="4.5"/>
-            <path d="M110 80 Q98 52 118 52 Q126 66 112 80 Z" fill="#466D53" stroke="#4B3526" stroke-width="4.5"/>
-          </g>`
-        : '';
-
-      const buds = stage === 2
-        ? `<g>
-            <circle cx="76" cy="96" r="10" fill="#F4C344" stroke="#4B3526" stroke-width="3.5"/>
-            <circle cx="112" cy="64" r="11" fill="#E87A47" stroke="#4B3526" stroke-width="3.5"/>
-            <circle cx="144" cy="96" r="10" fill="#F4C344" stroke="#4B3526" stroke-width="3.5"/>
-            <circle cx="96" cy="106" r="9" fill="#E87A47" stroke="#4B3526" stroke-width="3.5"/>
-            <circle cx="128" cy="104" r="9" fill="#F4C344" stroke="#4B3526" stroke-width="3.5"/>
-          </g>`
-        : '';
-
-      const blooms = stage >= 3
-        ? `<g>
-            ${miniSun(72, 92, 13)}
-            ${miniSun(110, 56, 15)}
-            ${miniSun(148, 92, 13)}
-            ${miniSun(94, 108, 12)}
-            ${miniSun(130, 108, 12)}
-            <text x="42" y="52" font-size="22">✨</text>
-            <text x="164" y="50" font-size="22">✨</text>
-          </g>`
-        : '';
-
-      return `
-        <svg viewBox="0 0 220 220" aria-label="小花樹">
-          <!-- 地板陰影 -->
-          <ellipse cx="110" cy="202" rx="64" ry="11" fill="rgba(75,53,38,0.14)"/>
-          <!-- 樹冠（2~3階段） -->
-          ${canopy}
-          <!-- 樹幹與分枝 -->
-          <path d="M98 164 Q102 128 96 98 L72 86 M122 164 Q118 128 124 98 L148 84 M110 112 L110 74"
-                fill="none" stroke="#4B3526" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M98 164 Q102 128 96 98 L72 86 M122 164 Q118 128 124 98 L148 84 M110 112 L110 74"
-                fill="none" stroke="#C98E4B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-          ${sprouts}
-          ${buds}
-          ${blooms}
-          <!-- 暖木頭小花盆 -->
-          <path d="M68 156 L152 156 L142 198 L78 198 Z" fill="#C98E4B" stroke="#4B3526" stroke-width="5" stroke-linejoin="round"/>
-          <rect x="62" y="148" width="96" height="15" rx="7" fill="#E87A47" stroke="#4B3526" stroke-width="5"/>
-          <!-- 花盆微笑臉 -->
-          <circle cx="98" cy="177" r="3" fill="#4B3526"/>
-          <circle cx="122" cy="177" r="3" fill="#4B3526"/>
-          <path d="M104 183 Q110 189 116 183" fill="none" stroke="#4B3526" stroke-width="3.5" stroke-linecap="round"/>
-        </svg>
-      `;
+      const s = Math.max(0, Math.min(3, Number(stage) || 0));
+      const labels = ['光禿小花樹', '發芽小花樹', '含苞小花樹', '盛開太陽花樹'];
+      return `<img src="assets/friends/tree_${s}.png" alt="${labels[s]}" draggable="false" />`;
     },
 
-    _gradSeq: 0,
-
-    /** 共同守護目標 B：情緒小怪獸（stage 0..3） */
+    /** 共同守護目標 B：方塊情緒小怪獸（stage 0..3，腳底對齊） */
     emotionMonster(stage = 0) {
-      const gradId = `monsterRainbow_${++this._gradSeq}`;
-      const fills = ['#D4CFC6', '#FBD6C6', `url(#${gradId})`, `url(#${gradId})`];
-      const scale = stage === 0 ? 'scale(0.84, 0.78) translate(20, 36)' : stage === 1 ? 'scale(0.94) translate(7, 10)' : 'scale(1.04) translate(-4, -2)';
-      const face = stage === 0
-        ? `<circle cx="90" cy="118" r="5.5" fill="#4B3526"/>
-           <circle cx="130" cy="118" r="5.5" fill="#4B3526"/>
-           <path d="M98 134 Q110 128 122 134" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/>
-           <text x="150" y="96" font-size="18" font-weight="900" fill="#755843">咕嚕…</text>`
-        : stage === 1
-        ? `<circle cx="88" cy="114" r="6" fill="#4B3526"/>
-           <circle cx="132" cy="114" r="6" fill="#4B3526"/>
-           <ellipse cx="74" cy="124" rx="8" ry="5" fill="#F29AA8" opacity="0.7"/>
-           <ellipse cx="146" cy="124" rx="8" ry="5" fill="#F29AA8" opacity="0.7"/>
-           <path d="M97 128 Q110 139 123 128" fill="none" stroke="#4B3526" stroke-width="4.8" stroke-linecap="round"/>`
-        : `<path d="M80 114 Q88 103 96 114" fill="none" stroke="#4B3526" stroke-width="5" stroke-linecap="round"/>
-           <path d="M124 114 Q132 103 140 114" fill="none" stroke="#4B3526" stroke-width="5" stroke-linecap="round"/>
-           <ellipse cx="72" cy="124" rx="9" ry="5.5" fill="#F2859B" opacity="0.75"/>
-           <ellipse cx="148" cy="124" rx="9" ry="5.5" fill="#F2859B" opacity="0.75"/>
-           <path d="M95 126 Q110 144 125 126 Z" fill="#E87A47" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/>`;
-
-      const crown = stage >= 3
-        ? `<g>
-            <path d="M78 62 L85 32 L103 48 L110 24 L117 48 L135 32 L142 62 Z" fill="#F4C344" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/>
-            <circle cx="110" cy="48" r="5" fill="#E87A47" stroke="#4B3526" stroke-width="2.5"/>
-            <text x="34" y="54" font-size="22">✨</text>
-            <text x="168" y="56" font-size="22">✨</text>
-          </g>`
-        : '';
-
-      const holdingStar = stage >= 2
-        ? `<polygon points="110,148 115,159 127,160 118,168 121,180 110,174 99,180 102,168 93,160 105,159" fill="#F4C344" stroke="#4B3526" stroke-width="3.5" stroke-linejoin="round"/>`
-        : '';
-
-      return `
-        <svg viewBox="0 0 220 220" aria-label="情緒小怪獸">
-          <defs>
-            <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#FCE397"/>
-              <stop offset="35%" stop-color="#FAD0DC"/>
-              <stop offset="70%" stop-color="#BBE6CE"/>
-              <stop offset="100%" stop-color="#BBD9EE"/>
-            </linearGradient>
-          </defs>
-          <ellipse cx="110" cy="200" rx="68" ry="11" fill="rgba(75,53,38,0.14)"/>
-          <g transform="${scale}">
-            <!-- 可愛小腳腳 -->
-            <ellipse cx="86" cy="184" rx="14" ry="10" fill="#E87A47" stroke="#4B3526" stroke-width="4.5"/>
-            <ellipse cx="134" cy="184" rx="14" ry="10" fill="#E87A47" stroke="#4B3526" stroke-width="4.5"/>
-            <!-- 蓬蓬雲朵身體 -->
-            <path d="M58 148 C38 144 36 112 56 102 C52 76 80 56 110 60 C140 56 168 76 164 102 C184 112 182 144 162 148 C164 172 142 182 110 182 C78 182 56 172 58 148 Z"
-                  fill="${fills[stage]}" stroke="#4B3526" stroke-width="5.5" stroke-linejoin="round"/>
-            <!-- 小圓耳朵/觸角 -->
-            <circle cx="72" cy="68" r="11" fill="${fills[stage]}" stroke="#4B3526" stroke-width="4.5"/>
-            <circle cx="148" cy="68" r="11" fill="${fills[stage]}" stroke="#4B3526" stroke-width="4.5"/>
-            ${face}
-            ${holdingStar}
-          </g>
-          ${crown}
-        </svg>
-      `;
+      const s = Math.max(0, Math.min(3, Number(stage) || 0));
+      const labels = ['灰色小怪獸', '藍色翅膀小怪獸', '彩虹翅膀小怪獸', '皇冠彩虹小怪獸'];
+      return `<img src="assets/friends/monster_${s}.png" alt="${labels[s]}" draggable="false" />`;
     },
 
-    /** 棋盤各類別手繪圖示 */
+    /** 玩家方塊角色頭像／棋子（支援舊存檔無 avatarId 時自動依組序指派） */
+    teamPawn(team, opts = {}) {
+      const avatarId = getTeamAvatarId(team, opts.index || 0);
+      const meta = getAvatarMeta(avatarId);
+      const src = opts.full
+        ? `assets/players/${avatarId}.png`
+        : `assets/players/${avatarId}_head.png`;
+      return `<img src="${src}" alt="${escapeHtml(meta.name)}" draggable="false" />`;
+    },
+
+    /** 棋盤各類別清晰圖示 */
     tileIcon(catId) {
       const icons = {
-        start: `<svg viewBox="0 0 64 64"><path d="M16 54 L16 14" stroke="#4B3526" stroke-width="5" stroke-linecap="round"/><path d="M18 14 L50 22 L18 34 Z" fill="#E87A47" stroke="#4B3526" stroke-width="4" stroke-linejoin="round"/><polygon points="44,40 47,47 54,48 49,53 50,60 44,56 38,60 39,53 34,48 41,47" fill="#FFFDF8" stroke="#4B3526" stroke-width="3"/></svg>`,
-        detective: `<svg viewBox="0 0 64 64"><circle cx="28" cy="28" r="16" fill="#FFFDF8" stroke="#4B3526" stroke-width="4.5"/><circle cx="28" cy="28" r="9" fill="#FAD2BE"/><line x1="40" y1="40" x2="54" y2="54" stroke="#4B3526" stroke-width="6.5" stroke-linecap="round"/><circle cx="24" cy="26" r="2.2" fill="#4B3526"/><circle cx="32" cy="26" r="2.2" fill="#4B3526"/><path d="M24 32 Q28 36 32 32" fill="none" stroke="#4B3526" stroke-width="2.6" stroke-linecap="round"/></svg>`,
-        orchard: `<svg viewBox="0 0 64 64"><path d="M32 14 Q36 8 44 10 Q42 18 33 18" fill="#466D53" stroke="#4B3526" stroke-width="3.5"/><path d="M32 18 C20 14 12 25 14 38 C16 50 24 56 32 54 C40 56 48 50 50 38 C52 25 44 14 32 18 Z" fill="#E87A47" stroke="#4B3526" stroke-width="4.5"/><path d="M22 28 Q24 23 28 24" fill="none" stroke="#FFFDF8" stroke-width="3.5" stroke-linecap="round"/></svg>`,
-        recharge: `<svg viewBox="0 0 64 64"><rect x="12" y="18" width="36" height="28" rx="7" fill="#A8D8B9" stroke="#4B3526" stroke-width="4.5"/><rect x="48" y="26" width="6" height="12" rx="2" fill="#4B3526"/><polygon points="32,22 22,34 30,34 27,43 38,30 30,30" fill="#F4C344" stroke="#4B3526" stroke-width="3" stroke-linejoin="round"/></svg>`,
-        solve: `<svg viewBox="0 0 64 64"><path d="M22 40 C16 34 16 18 32 14 C48 18 48 34 42 40 L40 48 L24 48 Z" fill="#F4C344" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/><line x1="25" y1="54" x2="39" y2="54" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><line x1="32" y1="6" x2="32" y2="10" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><line x1="10" y1="22" x2="14" y2="24" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><line x1="54" y1="22" x2="50" y2="24" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/></svg>`,
-        calm: `<svg viewBox="0 0 64 64"><path d="M14 40 C8 40 8 28 18 28 C20 18 36 16 42 25 C52 24 56 38 46 42 L16 42 Z" fill="#FFFDF8" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/><path d="M22 50 Q32 46 44 50" fill="none" stroke="#5A87A8" stroke-width="4" stroke-linecap="round"/><path d="M26 56 Q34 53 42 56" fill="none" stroke="#466D53" stroke-width="3.5" stroke-linecap="round"/></svg>`,
-        happy: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="16" fill="#F4C344" stroke="#4B3526" stroke-width="4.5"/><path d="M25 30 Q27 27 29 30 M35 30 Q37 27 39 30" fill="none" stroke="#4B3526" stroke-width="3" stroke-linecap="round"/><path d="M26 36 Q32 42 38 36" fill="none" stroke="#4B3526" stroke-width="3.2" stroke-linecap="round"/><line x1="32" y1="6" x2="32" y2="12" stroke="#E87A47" stroke-width="4.5" stroke-linecap="round"/><line x1="32" y1="52" x2="32" y2="58" stroke="#E87A47" stroke-width="4.5" stroke-linecap="round"/><line x1="6" y1="32" x2="12" y2="32" stroke="#E87A47" stroke-width="4.5" stroke-linecap="round"/><line x1="52" y1="32" x2="58" y2="32" stroke="#E87A47" stroke-width="4.5" stroke-linecap="round"/></svg>`,
-        drama: `<svg viewBox="0 0 64 64"><path d="M12 16 Q32 10 52 16 L48 42 Q32 54 16 42 Z" fill="#F7C7D3" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/><circle cx="24" cy="28" r="3.5" fill="#4B3526"/><circle cx="40" cy="28" r="3.5" fill="#4B3526"/><path d="M24 38 Q32 45 40 38" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/></svg>`,
-        warmth: `<svg viewBox="0 0 64 64"><path d="M32 52 C14 40 10 26 18 18 C24 12 31 17 32 22 C33 17 40 12 46 18 C54 26 50 40 32 52 Z" fill="#E87A47" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/><path d="M22 25 Q24 21 27 22" fill="none" stroke="#FFFDF8" stroke-width="3" stroke-linecap="round"/></svg>`,
-        truefalse: `<svg viewBox="0 0 64 64"><circle cx="22" cy="32" r="12" fill="none" stroke="#466D53" stroke-width="5.5"/><line x1="38" y1="22" x2="54" y2="42" stroke="#E87A47" stroke-width="5.5" stroke-linecap="round"/><line x1="54" y1="22" x2="38" y2="42" stroke="#E87A47" stroke-width="5.5" stroke-linecap="round"/></svg>`,
-        chance: `<svg viewBox="0 0 64 64"><rect x="14" y="24" width="36" height="28" rx="6" fill="#F4C344" stroke="#4B3526" stroke-width="4.5"/><line x1="32" y1="24" x2="32" y2="52" stroke="#E87A47" stroke-width="6"/><path d="M32 24 C24 12 16 18 24 24 M32 24 C40 12 48 18 40 24" fill="none" stroke="#E87A47" stroke-width="4.5" stroke-linecap="round"/></svg>`,
-        fate: `<svg viewBox="0 0 64 64"><polygon points="34,10 16,36 30,36 26,54 48,28 34,28" fill="#B39CD0" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/></svg>`
+        start: `<svg viewBox="0 0 64 64"><path d="M16 54 L16 14" stroke="#163254" stroke-width="5" stroke-linecap="round"/><path d="M18 14 L50 22 L18 34 Z" fill="#FF7E36" stroke="#163254" stroke-width="4" stroke-linejoin="round"/><polygon points="44,40 47,47 54,48 49,53 50,60 44,56 38,60 39,53 34,48 41,47" fill="#FFFFFF" stroke="#163254" stroke-width="3"/></svg>`,
+        detective: `<svg viewBox="0 0 64 64"><circle cx="28" cy="28" r="16" fill="#FFFFFF" stroke="#163254" stroke-width="4.5"/><circle cx="28" cy="28" r="9" fill="#FFD2B8"/><line x1="40" y1="40" x2="54" y2="54" stroke="#163254" stroke-width="6.5" stroke-linecap="round"/><circle cx="24" cy="26" r="2.2" fill="#163254"/><circle cx="32" cy="26" r="2.2" fill="#163254"/><path d="M24 32 Q28 36 32 32" fill="none" stroke="#163254" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+        orchard: `<svg viewBox="0 0 64 64"><path d="M32 14 Q36 8 44 10 Q42 18 33 18" fill="#44B22C" stroke="#163254" stroke-width="3.5"/><path d="M32 18 C20 14 12 25 14 38 C16 50 24 56 32 54 C40 56 48 50 50 38 C52 25 44 14 32 18 Z" fill="#FF6F3C" stroke="#163254" stroke-width="4.5"/><path d="M22 28 Q24 23 28 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+        recharge: `<svg viewBox="0 0 64 64"><rect x="12" y="18" width="36" height="28" rx="7" fill="#6FD94E" stroke="#163254" stroke-width="4.5"/><rect x="48" y="26" width="6" height="12" rx="2" fill="#163254"/><polygon points="32,22 22,34 30,34 27,43 38,30 30,30" fill="#FFC82C" stroke="#163254" stroke-width="3" stroke-linejoin="round"/></svg>`,
+        solve: `<svg viewBox="0 0 64 64"><path d="M22 40 C16 34 16 18 32 14 C48 18 48 34 42 40 L40 48 L24 48 Z" fill="#FFC82C" stroke="#163254" stroke-width="4.5" stroke-linejoin="round"/><line x1="25" y1="54" x2="39" y2="54" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><line x1="32" y1="6" x2="32" y2="10" stroke="#163254" stroke-width="4" stroke-linecap="round"/><line x1="10" y1="22" x2="14" y2="24" stroke="#163254" stroke-width="4" stroke-linecap="round"/><line x1="54" y1="22" x2="50" y2="24" stroke="#163254" stroke-width="4" stroke-linecap="round"/></svg>`,
+        calm: `<svg viewBox="0 0 64 64"><path d="M14 40 C8 40 8 28 18 28 C20 18 36 16 42 25 C52 24 56 38 46 42 L16 42 Z" fill="#FFFFFF" stroke="#163254" stroke-width="4.5" stroke-linejoin="round"/><path d="M22 50 Q32 46 44 50" fill="none" stroke="#2B8AE2" stroke-width="4" stroke-linecap="round"/><path d="M26 56 Q34 53 42 56" fill="none" stroke="#3B9620" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+        happy: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="16" fill="#FFC82C" stroke="#163254" stroke-width="4.5"/><path d="M25 30 Q27 27 29 30 M35 30 Q37 27 39 30" fill="none" stroke="#163254" stroke-width="3" stroke-linecap="round"/><path d="M26 36 Q32 42 38 36" fill="none" stroke="#163254" stroke-width="3.2" stroke-linecap="round"/><line x1="32" y1="6" x2="32" y2="12" stroke="#FF7E36" stroke-width="4.5" stroke-linecap="round"/><line x1="32" y1="52" x2="32" y2="58" stroke="#FF7E36" stroke-width="4.5" stroke-linecap="round"/><line x1="6" y1="32" x2="12" y2="32" stroke="#FF7E36" stroke-width="4.5" stroke-linecap="round"/><line x1="52" y1="32" x2="58" y2="32" stroke="#FF7E36" stroke-width="4.5" stroke-linecap="round"/></svg>`,
+        drama: `<svg viewBox="0 0 64 64"><path d="M12 16 Q32 10 52 16 L48 42 Q32 54 16 42 Z" fill="#FFB3CE" stroke="#163254" stroke-width="4.5" stroke-linejoin="round"/><circle cx="24" cy="28" r="3.5" fill="#163254"/><circle cx="40" cy="28" r="3.5" fill="#163254"/><path d="M24 38 Q32 45 40 38" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/></svg>`,
+        warmth: `<svg viewBox="0 0 64 64"><path d="M32 52 C14 40 10 26 18 18 C24 12 31 17 32 22 C33 17 40 12 46 18 C54 26 50 40 32 52 Z" fill="#FF6B5A" stroke="#163254" stroke-width="4.5" stroke-linejoin="round"/><path d="M22 25 Q24 21 27 22" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/></svg>`,
+        truefalse: `<svg viewBox="0 0 64 64"><circle cx="22" cy="32" r="12" fill="none" stroke="#2F9A1D" stroke-width="5.5"/><line x1="38" y1="22" x2="54" y2="42" stroke="#FF6B3D" stroke-width="5.5" stroke-linecap="round"/><line x1="54" y1="22" x2="38" y2="42" stroke="#FF6B3D" stroke-width="5.5" stroke-linecap="round"/></svg>`,
+        chance: `<svg viewBox="0 0 64 64"><rect x="14" y="24" width="36" height="28" rx="6" fill="#FFC82C" stroke="#163254" stroke-width="4.5"/><line x1="32" y1="24" x2="32" y2="52" stroke="#FF6B3D" stroke-width="6"/><path d="M32 24 C24 12 16 18 24 24 M32 24 C40 12 48 18 40 24" fill="none" stroke="#FF6B3D" stroke-width="4.5" stroke-linecap="round"/></svg>`,
+        fate: `<svg viewBox="0 0 64 64"><polygon points="34,10 16,36 30,36 26,54 48,28 34,28" fill="#B289F2" stroke="#163254" stroke-width="4.5" stroke-linejoin="round"/></svg>`
       };
       return icons[catId] || icons.happy;
     },
 
-    /** 隊伍棋子 SVG */
-    teamPawn(team) {
-      const inner = {
-        sun: `<circle cx="24" cy="24" r="9" fill="#FFFDF8" stroke="#4B3526" stroke-width="2.5"/>`,
-        cloud: `<path d="M15 28 C12 28 12 22 17 22 C18 17 28 17 30 22 C35 22 35 28 31 28 Z" fill="#FFFDF8" stroke="#4B3526" stroke-width="2.4"/>`,
-        leaf: `<path d="M16 30 Q18 16 32 16 Q32 30 16 30 Z" fill="#FFFDF8" stroke="#4B3526" stroke-width="2.4"/>`,
-        star: `<polygon points="24,13 27,20 35,21 29,26 31,34 24,30 17,34 19,26 13,21 21,20" fill="#FFFDF8" stroke="#4B3526" stroke-width="2.3"/>`
-      }[team.icon] || '';
-      return `
-        <svg viewBox="0 0 48 48">
-          <circle cx="24" cy="24" r="20" fill="${team.color}" stroke="#4B3526" stroke-width="4"/>
-          ${inner}
-        </svg>
-      `;
-    },
-
-    /** 情緒小偵探大表情 SVG */
+    /** 情緒小偵探教學表情 SVG（保留高辨識度表情） */
     emotionFace(label) {
-      const info = EMOTION_FACES[label] || { color: '#F4C344', emoji: 'happy' };
+      const info = EMOTION_FACES[label] || { color: '#FFC82C', emoji: 'happy' };
       let expr = '';
       switch (info.emoji) {
         case 'angry':
-          expr = `<line x1="22" y1="26" x2="34" y2="32" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><line x1="58" y1="26" x2="46" y2="32" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><circle cx="29" cy="36" r="3.8" fill="#4B3526"/><circle cx="51" cy="36" r="3.8" fill="#4B3526"/><path d="M29 54 Q40 44 51 54" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/>`;
+          expr = `<line x1="22" y1="26" x2="34" y2="32" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><line x1="58" y1="26" x2="46" y2="32" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><circle cx="29" cy="36" r="3.8" fill="#163254"/><circle cx="51" cy="36" r="3.8" fill="#163254"/><path d="M29 54 Q40 44 51 54" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/>`;
           break;
         case 'sad':
-          expr = `<path d="M23 35 Q29 39 35 35" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><path d="M45 35 Q51 39 57 35" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><path d="M29 55 Q40 46 51 55" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><path d="M55 43 C58 48 58 53 54 53 C50 53 50 48 55 43 Z" fill="#5A87A8"/>`;
+          expr = `<path d="M23 35 Q29 39 35 35" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/><path d="M45 35 Q51 39 57 35" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/><path d="M29 55 Q40 46 51 55" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/><path d="M55 43 C58 48 58 53 54 53 C50 53 50 48 55 43 Z" fill="#2B8AE2"/>`;
           break;
         case 'scared':
         case 'nervous':
-          expr = `<circle cx="29" cy="34" r="5" fill="#FFFDF8" stroke="#4B3526" stroke-width="3"/><circle cx="29" cy="34" r="2" fill="#4B3526"/><circle cx="51" cy="34" r="5" fill="#FFFDF8" stroke="#4B3526" stroke-width="3"/><circle cx="51" cy="34" r="2" fill="#4B3526"/><path d="M27 52 Q32 47 37 52 Q42 57 47 52 Q51 48 54 52" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/>`;
+          expr = `<circle cx="29" cy="34" r="5" fill="#FFFFFF" stroke="#163254" stroke-width="3"/><circle cx="29" cy="34" r="2" fill="#163254"/><circle cx="51" cy="34" r="5" fill="#FFFFFF" stroke="#163254" stroke-width="3"/><circle cx="51" cy="34" r="2" fill="#163254"/><path d="M27 52 Q32 47 37 52 Q42 57 47 52 Q51 48 54 52" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/>`;
           break;
         case 'surprised':
-          expr = `<circle cx="29" cy="33" r="5.5" fill="#4B3526"/><circle cx="51" cy="33" r="5.5" fill="#4B3526"/><ellipse cx="40" cy="52" rx="7" ry="9" fill="#E87A47" stroke="#4B3526" stroke-width="3.8"/>`;
+          expr = `<circle cx="29" cy="33" r="5.5" fill="#163254"/><circle cx="51" cy="33" r="5.5" fill="#163254"/><ellipse cx="40" cy="52" rx="7" ry="9" fill="#FF7E36" stroke="#163254" stroke-width="3.8"/>`;
           break;
         case 'shy':
-          expr = `<path d="M24 35 Q29 31 34 35" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><path d="M46 35 Q51 31 56 35" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="45" rx="7" ry="4.5" fill="#E87A47" opacity="0.65"/><ellipse cx="58" cy="45" rx="7" ry="4.5" fill="#E87A47" opacity="0.65"/><path d="M34 50 Q40 55 46 50" fill="none" stroke="#4B3526" stroke-width="3.8" stroke-linecap="round"/>`;
+          expr = `<path d="M24 35 Q29 31 34 35" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/><path d="M46 35 Q51 31 56 35" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/><ellipse cx="22" cy="45" rx="7" ry="4.5" fill="#FF6B8A" opacity="0.65"/><ellipse cx="58" cy="45" rx="7" ry="4.5" fill="#FF6B8A" opacity="0.65"/><path d="M34 50 Q40 55 46 50" fill="none" stroke="#163254" stroke-width="3.8" stroke-linecap="round"/>`;
           break;
         case 'bored':
-          expr = `<line x1="23" y1="35" x2="35" y2="35" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><line x1="45" y1="35" x2="57" y2="35" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><line x1="31" y1="52" x2="49" y2="52" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/>`;
+          expr = `<line x1="23" y1="35" x2="35" y2="35" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><line x1="45" y1="35" x2="57" y2="35" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><line x1="31" y1="52" x2="49" y2="52" stroke="#163254" stroke-width="4" stroke-linecap="round"/>`;
           break;
         case 'wronged':
-          expr = `<line x1="22" y1="30" x2="34" y2="26" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><line x1="58" y1="30" x2="46" y2="26" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/><circle cx="29" cy="37" r="4" fill="#4B3526"/><circle cx="51" cy="37" r="4" fill="#4B3526"/><path d="M31 53 Q40 48 49 53" fill="none" stroke="#4B3526" stroke-width="4" stroke-linecap="round"/>`;
+          expr = `<line x1="22" y1="30" x2="34" y2="26" stroke="#163254" stroke-width="4" stroke-linecap="round"/><line x1="58" y1="30" x2="46" y2="26" stroke="#163254" stroke-width="4" stroke-linecap="round"/><circle cx="29" cy="37" r="4" fill="#163254"/><circle cx="51" cy="37" r="4" fill="#163254"/><path d="M31 53 Q40 48 49 53" fill="none" stroke="#163254" stroke-width="4" stroke-linecap="round"/>`;
           break;
         case 'proud':
-          expr = `<path d="M23 34 Q29 28 35 34" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><path d="M45 34 Q51 28 57 34" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><path d="M28 49 Q42 58 53 46" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/>`;
+          expr = `<path d="M23 34 Q29 28 35 34" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><path d="M45 34 Q51 28 57 34" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><path d="M28 49 Q42 58 53 46" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/>`;
           break;
-        default: // happy
-          expr = `<path d="M23 35 Q29 27 35 35" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><path d="M45 35 Q51 27 57 35" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/><path d="M28 48 Q40 60 52 48" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/>`;
+        default:
+          expr = `<path d="M23 35 Q29 27 35 35" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><path d="M45 35 Q51 27 57 35" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/><path d="M28 48 Q40 60 52 48" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/>`;
       }
       return `
         <svg viewBox="0 0 80 80" class="emotion-face-svg">
-          <circle cx="40" cy="40" r="34" fill="${info.color}" stroke="#4B3526" stroke-width="4.5"/>
+          <circle cx="40" cy="40" r="34" fill="${info.color}" stroke="#163254" stroke-width="4.5"/>
           ${expr}
         </svg>
       `;
     },
 
-    /** 果園漸進式肌肉放鬆 5 題動態 SVG */
+    /** 果園漸進式肌肉放鬆 5 題教學動作動態 SVG */
     orchardAnim(animType = 'apple') {
       if (animType === 'apple') {
         return `<svg viewBox="0 0 260 210">
-          <!-- 蘋果樹枝 -->
           <path d="M18 40 Q120 56 242 28" fill="none" stroke="#C98E4B" stroke-width="12" stroke-linecap="round"/>
-          <circle cx="130" cy="46" r="18" fill="#E87A47" stroke="#4B3526" stroke-width="4"/>
-          <path d="M130 28 Q138 16 146 22 Q142 30 130 28 Z" fill="#466D53" stroke="#4B3526" stroke-width="3"/>
-          <!-- 小朋友伸長雙手 -->
+          <circle cx="130" cy="46" r="18" fill="#FF6B47" stroke="#163254" stroke-width="4"/>
+          <path d="M130 28 Q138 16 146 22 Q142 30 130 28 Z" fill="#44B22C" stroke="#163254" stroke-width="3"/>
           <g class="orc-anim-arms">
-            <line x1="108" y1="138" x2="106" y2="66" stroke="#4B3526" stroke-width="12" stroke-linecap="round"/>
-            <line x1="108" y1="138" x2="106" y2="66" stroke="#F4C344" stroke-width="6" stroke-linecap="round"/>
-            <line x1="152" y1="138" x2="154" y2="66" stroke="#4B3526" stroke-width="12" stroke-linecap="round"/>
-            <line x1="152" y1="138" x2="154" y2="66" stroke="#F4C344" stroke-width="6" stroke-linecap="round"/>
+            <line x1="108" y1="138" x2="106" y2="66" stroke="#163254" stroke-width="12" stroke-linecap="round"/>
+            <line x1="108" y1="138" x2="106" y2="66" stroke="#FFC82C" stroke-width="6" stroke-linecap="round"/>
+            <line x1="152" y1="138" x2="154" y2="66" stroke="#163254" stroke-width="12" stroke-linecap="round"/>
+            <line x1="152" y1="138" x2="154" y2="66" stroke="#FFC82C" stroke-width="6" stroke-linecap="round"/>
           </g>
-          <rect x="104" y="132" width="52" height="54" rx="18" fill="#5A87A8" stroke="#4B3526" stroke-width="4.5"/>
-          <circle cx="130" cy="112" r="24" fill="#FFFDF8" stroke="#4B3526" stroke-width="4.5"/>
-          <circle cx="122" cy="110" r="3" fill="#4B3526"/><circle cx="138" cy="110" r="3" fill="#4B3526"/>
-          <path d="M123 120 Q130 126 137 120" fill="none" stroke="#4B3526" stroke-width="3.5" stroke-linecap="round"/>
+          <rect x="104" y="132" width="52" height="54" rx="18" fill="#34A8F5" stroke="#163254" stroke-width="4.5"/>
+          <circle cx="130" cy="112" r="24" fill="#FFFFFF" stroke="#163254" stroke-width="4.5"/>
+          <circle cx="122" cy="110" r="3" fill="#163254"/><circle cx="138" cy="110" r="3" fill="#163254"/>
+          <path d="M123 120 Q130 126 137 120" fill="none" stroke="#163254" stroke-width="3.5" stroke-linecap="round"/>
         </svg>`;
       }
       if (animType === 'lemon') {
         return `<svg viewBox="0 0 260 210">
           <g class="orc-anim-squeeze">
-            <!-- 左手與大檸檬 -->
-            <ellipse cx="82" cy="94" rx="34" ry="24" fill="#F4C344" stroke="#4B3526" stroke-width="4.5"/>
-            <circle cx="82" cy="108" r="22" fill="#FAD6C2" stroke="#4B3526" stroke-width="4.5"/>
-            <!-- 右手與大檸檬 -->
-            <ellipse cx="178" cy="94" rx="34" ry="24" fill="#F4C344" stroke="#4B3526" stroke-width="4.5"/>
-            <circle cx="178" cy="108" r="22" fill="#FAD6C2" stroke="#4B3526" stroke-width="4.5"/>
-            <!-- 檸檬汁水滴 -->
-            <path d="M74 146 Q78 134 82 146 Q78 156 74 146 Z" fill="#F4C344" stroke="#4B3526" stroke-width="3"/>
-            <path d="M174 146 Q178 134 182 146 Q178 156 174 146 Z" fill="#F4C344" stroke="#4B3526" stroke-width="3"/>
+            <ellipse cx="82" cy="94" rx="34" ry="24" fill="#FFC82C" stroke="#163254" stroke-width="4.5"/>
+            <circle cx="82" cy="108" r="22" fill="#FAD6C2" stroke="#163254" stroke-width="4.5"/>
+            <ellipse cx="178" cy="94" rx="34" ry="24" fill="#FFC82C" stroke="#163254" stroke-width="4.5"/>
+            <circle cx="178" cy="108" r="22" fill="#FAD6C2" stroke="#163254" stroke-width="4.5"/>
+            <path d="M74 146 Q78 134 82 146 Q78 156 74 146 Z" fill="#FFC82C" stroke="#163254" stroke-width="3"/>
+            <path d="M174 146 Q178 134 182 146 Q178 156 174 146 Z" fill="#FFC82C" stroke="#163254" stroke-width="3"/>
           </g>
-          <path d="M56 172 L204 172" stroke="#5A87A8" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 10"/>
-          <text x="130" y="42" text-anchor="middle" font-size="22" font-weight="900" fill="#4B3526">🍋 擠擠擠～</text>
+          <path d="M56 172 L204 172" stroke="#34A8F5" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 10"/>
+          <text x="130" y="42" text-anchor="middle" font-size="22" font-weight="900" fill="#163254">🍋 擠擠擠～</text>
         </svg>`;
       }
       if (animType === 'turtle') {
         return `<svg viewBox="0 0 260 210">
-          <!-- 雨滴 -->
-          <line x1="60" y1="22" x2="54" y2="42" stroke="#5A87A8" stroke-width="4" stroke-linecap="round"/>
-          <line x1="128" y1="16" x2="122" y2="36" stroke="#5A87A8" stroke-width="4" stroke-linecap="round"/>
-          <line x1="196" y1="24" x2="190" y2="44" stroke="#5A87A8" stroke-width="4" stroke-linecap="round"/>
-          <!-- 烏龜殼 -->
-          <path d="M52 162 C56 96 204 96 208 162 Z" fill="#466D53" stroke="#4B3526" stroke-width="5" stroke-linejoin="round"/>
-          <path d="M88 158 Q130 118 172 158" fill="none" stroke="#A8D8B9" stroke-width="5"/>
-          <!-- 縮進縮出的小烏龜頭與肩膀 -->
+          <line x1="60" y1="22" x2="54" y2="42" stroke="#34A8F5" stroke-width="4" stroke-linecap="round"/>
+          <line x1="128" y1="16" x2="122" y2="36" stroke="#34A8F5" stroke-width="4" stroke-linecap="round"/>
+          <line x1="196" y1="24" x2="190" y2="44" stroke="#34A8F5" stroke-width="4" stroke-linecap="round"/>
+          <path d="M52 162 C56 96 204 96 208 162 Z" fill="#3B9620" stroke="#163254" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M88 158 Q130 118 172 158" fill="none" stroke="#9EEB86" stroke-width="5"/>
           <g class="orc-anim-shoulders">
-            <circle cx="130" cy="96" r="28" fill="#A8D8B9" stroke="#4B3526" stroke-width="4.5"/>
-            <circle cx="120" cy="93" r="3.5" fill="#4B3526"/><circle cx="140" cy="93" r="3.5" fill="#4B3526"/>
-            <path d="M123 104 Q130 110 137 104" fill="none" stroke="#4B3526" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="130" cy="96" r="28" fill="#8AE06C" stroke="#163254" stroke-width="4.5"/>
+            <circle cx="120" cy="93" r="3.5" fill="#163254"/><circle cx="140" cy="93" r="3.5" fill="#163254"/>
+            <path d="M123 104 Q130 110 137 104" fill="none" stroke="#163254" stroke-width="3.5" stroke-linecap="round"/>
           </g>
-          <rect x="44" y="162" width="172" height="16" rx="8" fill="#F4C344" stroke="#4B3526" stroke-width="4.5"/>
+          <rect x="44" y="162" width="172" height="16" rx="8" fill="#FFC82C" stroke="#163254" stroke-width="4.5"/>
         </svg>`;
       }
       if (animType === 'fly') {
         return `<svg viewBox="0 0 260 210">
           <g class="orc-anim-face">
-            <circle cx="130" cy="112" r="64" fill="#FFFDF8" stroke="#4B3526" stroke-width="5"/>
-            <path d="M92 98 L112 106 L92 114" fill="none" stroke="#4B3526" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M168 98 L148 106 L168 114" fill="none" stroke="#4B3526" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-            <ellipse cx="130" cy="118" rx="9" ry="7" fill="#F7B2A8" stroke="#4B3526" stroke-width="3.5"/>
-            <path d="M114 140 Q130 150 146 140" fill="none" stroke="#4B3526" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="130" cy="112" r="64" fill="#FFFFFF" stroke="#163254" stroke-width="5"/>
+            <path d="M92 98 L112 106 L92 114" fill="none" stroke="#163254" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M168 98 L148 106 L168 114" fill="none" stroke="#163254" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <ellipse cx="130" cy="118" rx="9" ry="7" fill="#FFA8B8" stroke="#163254" stroke-width="3.5"/>
+            <path d="M114 140 Q130 150 146 140" fill="none" stroke="#163254" stroke-width="4.5" stroke-linecap="round"/>
           </g>
-          <!-- 鼻子上的小蒼蠅 -->
           <g class="orc-anim-fly">
-            <ellipse cx="122" cy="100" rx="10" ry="6" fill="#DCEBF5" stroke="#4B3526" stroke-width="2.5"/>
-            <ellipse cx="138" cy="100" rx="10" ry="6" fill="#DCEBF5" stroke="#4B3526" stroke-width="2.5"/>
-            <circle cx="130" cy="108" r="8" fill="#4B3526"/>
+            <ellipse cx="122" cy="100" rx="10" ry="6" fill="#DCEBF5" stroke="#163254" stroke-width="2.5"/>
+            <ellipse cx="138" cy="100" rx="10" ry="6" fill="#DCEBF5" stroke="#163254" stroke-width="2.5"/>
+            <circle cx="130" cy="108" r="8" fill="#163254"/>
           </g>
         </svg>`;
       }
-      // mud
       return `<svg viewBox="0 0 260 210">
-        <!-- 軟軟泥巴灘 -->
-        <ellipse cx="130" cy="164" rx="98" ry="26" fill="#C98E4B" stroke="#4B3526" stroke-width="5"/>
+        <ellipse cx="130" cy="164" rx="98" ry="26" fill="#C98E4B" stroke="#163254" stroke-width="5"/>
         <ellipse cx="90" cy="162" rx="16" ry="7" fill="#A66D31"/>
         <ellipse cx="174" cy="168" rx="18" ry="7" fill="#A66D31"/>
-        <!-- 雙腳踩泥巴 -->
         <g class="orc-anim-feet">
-          <rect x="82" y="54" width="32" height="74" rx="14" fill="#5A87A8" stroke="#4B3526" stroke-width="4.5"/>
-          <ellipse cx="98" cy="142" rx="22" ry="16" fill="#FAD6C2" stroke="#4B3526" stroke-width="4.5"/>
-          <rect x="146" y="54" width="32" height="74" rx="14" fill="#5A87A8" stroke="#4B3526" stroke-width="4.5"/>
-          <ellipse cx="162" cy="142" rx="22" ry="16" fill="#FAD6C2" stroke="#4B3526" stroke-width="4.5"/>
+          <rect x="82" y="54" width="32" height="74" rx="14" fill="#34A8F5" stroke="#163254" stroke-width="4.5"/>
+          <ellipse cx="98" cy="142" rx="22" ry="16" fill="#FAD6C2" stroke="#163254" stroke-width="4.5"/>
+          <rect x="146" y="54" width="32" height="74" rx="14" fill="#34A8F5" stroke="#163254" stroke-width="4.5"/>
+          <ellipse cx="162" cy="142" rx="22" ry="16" fill="#FAD6C2" stroke="#163254" stroke-width="4.5"/>
         </g>
       </svg>`;
     },
 
-    /** 1~6 點手繪骰子 */
     diceFace(n = 5) {
       const dots = {
         1: [[32, 32]],
@@ -415,20 +251,20 @@
         5: [[20, 20], [44, 20], [32, 32], [20, 44], [44, 44]],
         6: [[20, 18], [44, 18], [20, 32], [44, 32], [20, 46], [44, 46]]
       }[n] || [[32, 32]];
-      const fill = (n === 1 || n === 4) ? '#E87A47' : '#4B3526';
+      const fill = (n === 1 || n === 4) ? '#FF6B3D' : '#163254';
       return `<svg viewBox="0 0 64 64" class="dice-svg">
-        <rect x="4" y="4" width="56" height="56" rx="14" fill="#FFFDF8" stroke="#4B3526" stroke-width="4.5"/>
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="#FFFFFF" stroke="#163254" stroke-width="4.5"/>
         ${dots.map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="${n === 1 ? 7.5 : 5}" fill="${fill}"/>`).join('')}
       </svg>`;
     },
 
     starSvg() {
-      return `<svg viewBox="0 0 64 64"><polygon points="32,6 40,22 58,24 45,36 48,54 32,45 16,54 19,36 6,24 24,22" fill="#F4C344" stroke="#4B3526" stroke-width="4.5" stroke-linejoin="round"/></svg>`;
+      return `<svg viewBox="0 0 64 64"><polygon points="32,6 40,22 58,24 45,36 48,54 32,45 16,54 19,36 6,24 24,22" fill="#FFC82C" stroke="#163254" stroke-width="4.5" stroke-linejoin="round"/></svg>`;
     }
   };
 
   // =========================================================================
-  // 二、Web Audio API 音效合成器（免外部音檔）
+  // 二、Web Audio API 音效合成器
   // =========================================================================
   const SFX = {
     ctx: null,
@@ -454,9 +290,7 @@
       const gain = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      if (slideTo) {
-        osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
-      }
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.linearRampToValueAtTime(vol, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
@@ -469,56 +303,21 @@
     click() { this.tone(520, 0.07, 'triangle', 0.12, 0, 640); },
     diceTick() { this.tone(300 + Math.random() * 240, 0.05, 'triangle', 0.1); },
     hop(step) { this.tone(380 + step * 52, 0.12, 'sine', 0.16, 0, 520 + step * 52); },
-    startPass() {
-      [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.16, i * 0.07));
-    },
-    cardOpen() {
-      this.tone(440, 0.12, 'sine', 0.14, 0);
-      this.tone(660, 0.16, 'triangle', 0.15, 0.07);
-    },
-    clueFlip() {
-      this.tone(587, 0.1, 'triangle', 0.14, 0);
-      this.tone(880, 0.14, 'sine', 0.14, 0.06);
-    },
-    correct() {
-      [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.18, i * 0.08));
-    },
-    wrong() {
-      this.tone(280, 0.16, 'sine', 0.13, 0, 220);
-    },
-    twistAlert() {
-      this.tone(360, 0.18, 'sawtooth', 0.08, 0, 240);
-      this.tone(310, 0.25, 'triangle', 0.14, 0.14, 460);
-    },
-    twistReveal() {
-      [440, 554, 659, 880, 1108].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.17, i * 0.065));
-    },
-    starFly() {
-      this.tone(880, 0.16, 'sine', 0.12, 0, 1320);
-    },
-    starLand() {
-      this.tone(698, 0.12, 'triangle', 0.18, 0);
-      this.tone(1046, 0.22, 'sine', 0.18, 0.06);
-    },
-    levelUp() {
-      [523, 587, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.18, i * 0.075));
-    },
-    tenseCharge() {
-      this.tone(220, 2.8, 'triangle', 0.12, 0, 480);
-    },
-    relaxRelease() {
-      [528, 660, 792, 1056].forEach((f, i) => this.tone(f, 1.4, 'sine', 0.1, i * 0.12));
-    },
-    breathIn() {
-      this.tone(330, 3.6, 'sine', 0.09, 0, 440);
-    },
-    breathOut() {
-      this.tone(440, 3.8, 'sine', 0.09, 0, 294);
-    },
-    timerDone() {
-      this.tone(880, 0.2, 'triangle', 0.18, 0);
-      this.tone(1174, 0.35, 'triangle', 0.18, 0.22);
-    },
+    startPass() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.16, i * 0.07)); },
+    cardOpen() { this.tone(440, 0.12, 'sine', 0.14, 0); this.tone(660, 0.16, 'triangle', 0.15, 0.07); },
+    clueFlip() { this.tone(587, 0.1, 'triangle', 0.14, 0); this.tone(880, 0.14, 'sine', 0.14, 0.06); },
+    correct() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.18, i * 0.08)); },
+    wrong() { this.tone(280, 0.16, 'sine', 0.13, 0, 220); },
+    twistAlert() { this.tone(360, 0.18, 'sawtooth', 0.08, 0, 240); this.tone(310, 0.25, 'triangle', 0.14, 0.14, 460); },
+    twistReveal() { [440, 554, 659, 880, 1108].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.17, i * 0.065)); },
+    starFly() { this.tone(880, 0.16, 'sine', 0.12, 0, 1320); },
+    starLand() { this.tone(698, 0.12, 'triangle', 0.18, 0); this.tone(1046, 0.22, 'sine', 0.18, 0.06); },
+    levelUp() { [523, 587, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.18, i * 0.075)); },
+    tenseCharge() { this.tone(220, 2.8, 'triangle', 0.12, 0, 480); },
+    relaxRelease() { [528, 660, 792, 1056].forEach((f, i) => this.tone(f, 1.4, 'sine', 0.1, i * 0.12)); },
+    breathIn() { this.tone(330, 3.6, 'sine', 0.09, 0, 440); },
+    breathOut() { this.tone(440, 3.8, 'sine', 0.09, 0, 294); },
+    timerDone() { this.tone(880, 0.2, 'triangle', 0.18, 0); this.tone(1174, 0.35, 'triangle', 0.18, 0.22); },
     victory() {
       const notes = [523, 659, 784, 1046, 784, 1046, 1318];
       const times = [0, 0.11, 0.22, 0.33, 0.48, 0.6, 0.74];
@@ -527,15 +326,13 @@
   };
 
   // =========================================================================
-  // 三、Web Speech API（zh-TW 低年級友善語音唸題）
+  // 三、Web Speech API（zh-TW 朗讀題目）
   // =========================================================================
   const TTS = {
     speakingBtn: null,
 
     stop() {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (this.speakingBtn) {
         this.speakingBtn.classList.remove('speaking');
         this.speakingBtn = null;
@@ -574,7 +371,7 @@
   };
 
   // =========================================================================
-  // 四、資料存檔與題庫管理
+  // 四、存檔與題庫狀態管理（完全相容舊存檔，缺 avatarId 自動給預設造型）
   // =========================================================================
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -583,13 +380,14 @@
   function createDefaultClassSave(name) {
     return {
       className: name,
-      mode: 'coop',       // 'coop' | 'versus'
-      goal: 'tree',       // 'tree' | 'monster'
+      mode: 'coop',
+      goal: 'tree',
       targetStars: 20,
       totalStars: 0,
       currentTeamIndex: 0,
-      teams: TEAM_PRESETS.slice(0, 3).map(t => ({
+      teams: TEAM_PRESETS.slice(0, 3).map((t, idx) => ({
         ...t,
+        avatarId: DEFAULT_TEAM_AVATARS[idx],
         pos: 0,
         stars: 0,
         skipNext: false
@@ -601,6 +399,30 @@
     };
   }
 
+  /** 補齊舊存檔缺少的選用欄位（保留原有隊名、分數、位置不覆寫） */
+  function normalizeClassSave(save, fallbackName = '') {
+    if (!save || !Array.isArray(save.teams)) return save;
+    if (!save.className) {
+      save.className = save.name || fallbackName || '未命名班級';
+    }
+    const used = new Set();
+    save.teams.forEach((team, idx) => {
+      let id = getTeamAvatarId(team, idx);
+      if (used.has(id)) {
+        const fallback = PLAYER_AVATARS.find(a => !used.has(a.id));
+        if (fallback) id = fallback.id;
+      }
+      used.add(id);
+      if (!team.avatarId) {
+        team.avatarId = id;
+      }
+    });
+    if (save.currentTeamIndex >= save.teams.length) {
+      save.currentTeamIndex = 0;
+    }
+    return save;
+  }
+
   const State = {
     saves: {},
     activeClassName: '101班',
@@ -609,24 +431,21 @@
     boardLayout: [...DEFAULT_BOARD_LAYOUT],
     isRolling: false,
 
-    // 目前開局畫面草稿設定
     setupDraft: {
       mode: 'coop',
       goal: 'tree',
       targetStars: 20,
       teamCount: 3,
-      teamNames: TEAM_PRESETS.map(t => t.name)
+      teamNames: TEAM_PRESETS.map(t => t.name),
+      teamAvatars: [...DEFAULT_TEAM_AVATARS]
     },
 
-    // 當前打開的題卡上下文
     activeCard: null,
 
     loadAll() {
       try {
         const rawSaves = localStorage.getItem(STORAGE_KEYS.SAVES);
-        if (rawSaves) {
-          this.saves = JSON.parse(rawSaves);
-        }
+        if (rawSaves) this.saves = JSON.parse(rawSaves);
       } catch (e) {
         console.warn('讀取班級存檔失敗，改用預設值', e);
       }
@@ -637,6 +456,8 @@
           '102班': createDefaultClassSave('102班'),
           '203班': createDefaultClassSave('203班')
         };
+      } else {
+        Object.keys(this.saves).forEach(k => normalizeClassSave(this.saves[k], k));
       }
 
       const savedActive = localStorage.getItem(STORAGE_KEYS.ACTIVE_CLASS);
@@ -648,7 +469,6 @@
         const rawBank = localStorage.getItem(STORAGE_KEYS.BANK);
         if (rawBank) {
           const parsed = JSON.parse(rawBank);
-          // 確保每個類別鍵都存在
           const merged = deepClone(DEFAULT_QUESTION_BANK);
           Object.keys(merged).forEach(k => {
             if (Array.isArray(parsed[k])) merged[k] = parsed[k];
@@ -678,9 +498,7 @@
     },
 
     saveAll() {
-      if (this.currentSave) {
-        this.currentSave.updatedAt = Date.now();
-      }
+      if (this.currentSave) this.currentSave.updatedAt = Date.now();
       try {
         localStorage.setItem(STORAGE_KEYS.SAVES, JSON.stringify(this.saves));
         localStorage.setItem(STORAGE_KEYS.ACTIVE_CLASS, this.activeClassName);
@@ -694,27 +512,30 @@
     syncDraftFromActiveClass() {
       const s = this.currentSave;
       if (!s) return;
+      normalizeClassSave(s);
       this.setupDraft.mode = s.mode;
       this.setupDraft.goal = s.goal;
       this.setupDraft.targetStars = s.targetStars || 20;
       this.setupDraft.teamCount = s.teams.length;
+      const taken = new Set();
       TEAM_PRESETS.forEach((p, idx) => {
         this.setupDraft.teamNames[idx] = s.teams[idx] ? s.teams[idx].name : p.name;
+        let av = s.teams[idx] ? getTeamAvatarId(s.teams[idx], idx) : DEFAULT_TEAM_AVATARS[idx];
+        if (taken.has(av)) {
+          const alt = PLAYER_AVATARS.find(a => !taken.has(a.id));
+          if (alt) av = alt.id;
+        }
+        taken.add(av);
+        this.setupDraft.teamAvatars[idx] = av;
       });
     },
 
-    /** 依老師勾選的今日啟用類別動態組裝 24 格棋盤 */
     rebuildBoardLayout() {
       const enabled = this.enabledCategories.filter(c => (this.bank[c] && this.bank[c].length > 0));
-      if (enabled.length === 0) {
+      if (enabled.length === 0 || enabled.length === ALL_PLAYABLE_CATS.length) {
         this.boardLayout = [...DEFAULT_BOARD_LAYOUT];
         return;
       }
-      if (enabled.length === ALL_PLAYABLE_CATS.length) {
-        this.boardLayout = [...DEFAULT_BOARD_LAYOUT];
-        return;
-      }
-      // 保留起點在 0，將 1..23 格平均鋪滿啟用類別（盡量避免相鄰重複）
       const layout = ['start'];
       for (let i = 1; i < 24; i++) {
         layout.push(enabled[(i - 1) % enabled.length]);
@@ -722,12 +543,10 @@
       this.boardLayout = layout;
     },
 
-    /** 不重複隨機抽題，該類全抽完後自動洗牌重置 */
     drawQuestion(catId) {
       let poolCat = catId;
       let list = this.bank[poolCat] || [];
 
-      // 若該類別目前沒有題目，從有題目的啟用類別中援救
       if (list.length === 0) {
         const fallback = this.enabledCategories.find(c => (this.bank[c] || []).length > 0);
         if (!fallback) return null;
@@ -756,8 +575,14 @@
   };
 
   // =========================================================================
-  // 五、UI 工具與特效（Toast、飛翔星星、慶祝花瓣煙火）
+  // 五、UI 工具與特效（Toast、成長門檻 25%/60%/100%、飛翔星星、慶祝特效）
   // =========================================================================
+  function syncModalBodyClass() {
+    const anyOpen = Array.from(document.querySelectorAll('.modal-backdrop'))
+      .some(el => !el.classList.contains('hidden'));
+    document.body.classList.toggle('modal-open', anyOpen);
+  }
+
   const UI = {
     toastTimer: null,
     celebrationRaf: null,
@@ -770,7 +595,6 @@
       this.toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
     },
 
-    /** 24 格順時針長方形環狀 Grid 位置 (col 1..8, row 1..6) */
     tileGridCoord(idx) {
       if (idx <= 7) return { col: idx + 1, row: 1 };
       if (idx <= 11) return { col: 8, row: idx - 6 };
@@ -778,7 +602,7 @@
       return { col: 1, row: 25 - idx };
     },
 
-    /** 計算中央共同目標成長階段 (0..3) */
+    /** 保留原有 25%、60%、100% 成長門檻（目標 20 星對應 0 / 5 / 12 / 20 星） */
     goalStage(stars, target) {
       const ratio = target > 0 ? stars / target : 0;
       if (ratio >= 1) return 3;
@@ -791,20 +615,27 @@
       if (goal === 'tree') {
         return [
           { badge: '階段 1：等待發芽', caption: '小花樹正等著大家的星星灌溉喔！' },
-          { badge: '階段 2：長出新芽', caption: '哇！小花樹長出嫩綠小葉子啦！' },
-          { badge: '階段 3：含苞待放', caption: '好多花苞冒出來了，快要開花囉！' },
+          { badge: '階段 2：長出新芽', caption: '哇！小花樹長出翠綠嫩芽啦！' },
+          { badge: '階段 3：含苞待放', caption: '茂密枝葉冒出好多花苞，快開花囉！' },
           { badge: '階段 4：盛開太陽花', caption: '太棒了！小花樹開滿閃亮太陽花！' }
         ][stage];
       }
       return [
-        { badge: '階段 1：餓扁小雲獸', caption: '灰灰的小怪獸肚子咕嚕咕嚕叫～' },
-        { badge: '階段 2：圓滾滾微笑', caption: '吃到星星變圓了，臉頰紅通通！' },
-        { badge: '階段 3：彩色蓬蓬獸', caption: '全身變成漂亮彩虹色，超開心！' },
-        { badge: '階段 4：皇冠大進化', caption: '戴上閃亮金皇冠！情緒守護王誕生！' }
+        { badge: '階段 1：灰色小雲獸', caption: '灰色小怪獸肚子餓餓，快餵它星星吧！' },
+        { badge: '階段 2：藍色小翅膀', caption: '哇！變成開心的藍色翅膀小怪獸了！' },
+        { badge: '階段 3：彩虹大翅膀', caption: '長出炫彩彩虹翅膀，能量滿滿！' },
+        { badge: '階段 4：皇冠進化王', caption: '戴上閃亮金皇冠！情緒守護王誕生！' }
       ][stage];
     },
 
-    /** 星星飛向中央小花樹／情緒小怪獸的弧線動畫 */
+    triggerLevelUpGlow() {
+      const aura = document.getElementById('goal-aura');
+      if (!aura) return;
+      aura.classList.remove('levelup-flash');
+      void aura.offsetWidth;
+      aura.classList.add('levelup-flash');
+    },
+
     launchFlyingStars(count, startX, startY, onAllLanded) {
       const layer = document.getElementById('fx-layer');
       const targetEl = document.getElementById('goal-target-anchor');
@@ -827,7 +658,7 @@
           const sy = startY + (Math.random() - 0.5) * 30;
           const ctrlX = (sx + endX) / 2 + (Math.random() - 0.5) * 180;
           const ctrlY = Math.min(sy, endY) - 120 - Math.random() * 60;
-          const duration = 680;
+          const duration = 640;
           const startTime = performance.now();
 
           const step = (now) => {
@@ -863,32 +694,27 @@
             }
           };
           requestAnimationFrame(step);
-        }, i * 130);
+        }, i * 120);
       }
     },
 
-    /** 破關花瓣雨＆柔光煙火 Canvas 動畫 */
     startCelebrationCanvas() {
       const canvas = document.getElementById('celebration-canvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      const resize = () => {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-      };
-      resize();
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
 
-      const colors = ['#E87A47', '#F4C344', '#A8D8B9', '#5A87A8', '#F7A9BC'];
-      const particles = Array.from({ length: 75 }, () => ({
+      const colors = ['#FFC82C', '#FF7E36', '#5DC93A', '#34A8F5', '#FF8BB8'];
+      const particles = Array.from({ length: 70 }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height - canvas.height,
         vx: (Math.random() - 0.5) * 1.8,
         vy: 1.6 + Math.random() * 2.4,
-        size: 7 + Math.random() * 9,
+        size: 7 + Math.random() * 8,
         rot: Math.random() * Math.PI * 2,
         vrot: (Math.random() - 0.5) * 0.08,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        shape: Math.random() > 0.35 ? 'petal' : 'star'
+        color: colors[Math.floor(Math.random() * colors.length)]
       }));
 
       const bursts = [];
@@ -897,56 +723,35 @@
       const loop = () => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         tick++;
-
-        // 每隔一小段時間綻放一朵溫暖煙火
-        if (tick % 48 === 10) {
+        if (tick % 50 === 10) {
           const bx = canvas.width * (0.15 + Math.random() * 0.7);
-          const by = canvas.height * (0.12 + Math.random() * 0.4);
+          const by = canvas.height * (0.12 + Math.random() * 0.38);
           const c = colors[Math.floor(Math.random() * colors.length)];
-          for (let i = 0; i < 18; i++) {
-            const ang = (Math.PI * 2 * i) / 18;
-            const spd = 2.2 + Math.random() * 3;
+          for (let i = 0; i < 16; i++) {
+            const ang = (Math.PI * 2 * i) / 16;
+            const spd = 2.2 + Math.random() * 2.8;
             bursts.push({ x: bx, y: by, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color: c });
           }
         }
-
         for (const p of particles) {
-          p.x += p.vx + Math.sin(tick * 0.02 + p.rot) * 0.7;
+          p.x += p.vx + Math.sin(tick * 0.02 + p.rot) * 0.6;
           p.y += p.vy;
           p.rot += p.vrot;
-          if (p.y > canvas.height + 20) {
-            p.y = -20;
-            p.x = Math.random() * canvas.width;
-          }
+          if (p.y > canvas.height + 20) { p.y = -20; p.x = Math.random() * canvas.width; }
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
           ctx.fillStyle = p.color;
-          ctx.strokeStyle = '#4B3526';
+          ctx.strokeStyle = '#163254';
           ctx.lineWidth = 1.6;
-          if (p.shape === 'petal') {
-            ctx.beginPath();
-            ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          } else {
-            ctx.beginPath();
-            ctx.arc(0, 0, p.size * 0.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+          ctx.strokeRect(-p.size / 2, -p.size / 2, p.size, p.size);
           ctx.restore();
         }
-
         for (let i = bursts.length - 1; i >= 0; i--) {
           const b = bursts[i];
-          b.x += b.vx;
-          b.y += b.vy;
-          b.vy += 0.04;
-          b.life -= 0.018;
-          if (b.life <= 0) {
-            bursts.splice(i, 1);
-            continue;
-          }
+          b.x += b.vx; b.y += b.vy; b.vy += 0.04; b.life -= 0.018;
+          if (b.life <= 0) { bursts.splice(i, 1); continue; }
           ctx.globalAlpha = b.life;
           ctx.fillStyle = b.color;
           ctx.beginPath();
@@ -954,7 +759,6 @@
           ctx.fill();
           ctx.globalAlpha = 1;
         }
-
         this.celebrationRaf = requestAnimationFrame(loop);
       };
       this.stopCelebrationCanvas();
@@ -970,8 +774,73 @@
   };
 
   // =========================================================================
-  // 六、開局設定畫面渲染與互動
+  // 六、開局設定畫面 ＆ 8 種方塊角色選擇器
   // =========================================================================
+  const AvatarModal = {
+    pickingTeamIdx: 0,
+
+    open(teamIdx) {
+      SFX.click();
+      this.pickingTeamIdx = teamIdx;
+      const d = State.setupDraft;
+      const teamName = (d.teamNames[teamIdx] || '').trim() || TEAM_PRESETS[teamIdx].name;
+      document.getElementById('avatar-picker-team-name').textContent = teamName;
+
+      // 找出其他啟用組別已選走的角色
+      const takenMap = {};
+      for (let i = 0; i < d.teamCount; i++) {
+        if (i === teamIdx) continue;
+        const avId = d.teamAvatars[i] || DEFAULT_TEAM_AVATARS[i];
+        takenMap[avId] = (d.teamNames[i] || '').trim() || TEAM_PRESETS[i].name;
+      }
+
+      const currentAv = d.teamAvatars[teamIdx] || DEFAULT_TEAM_AVATARS[teamIdx];
+      const grid = document.getElementById('avatar-picker-grid');
+      grid.innerHTML = PLAYER_AVATARS.map(av => {
+        const isSelected = av.id === currentAv;
+        const takenBy = takenMap[av.id];
+        return `
+          <button type="button"
+                  class="avatar-option-btn ${isSelected ? 'is-selected' : ''} ${takenBy ? 'is-taken' : ''}"
+                  data-avatar-id="${av.id}"
+                  ${takenBy ? 'disabled' : ''}>
+            ${takenBy ? `<span class="avatar-taken-tag">${escapeHtml(takenBy)}使用中</span>` : ''}
+            ${isSelected ? `<span class="avatar-current-tag">目前造型</span>` : ''}
+            <img src="assets/players/${av.id}.png" alt="${escapeHtml(av.name)}" draggable="false" />
+            <span class="avatar-option-name">${escapeHtml(av.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.avatar-option-btn:not(:disabled)').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SFX.correct();
+          const chosenId = btn.dataset.avatarId;
+          State.setupDraft.teamAvatars[teamIdx] = chosenId;
+
+          // 若目前班級存檔已有此組，僅同步更新 avatarId，不改動隊名、星星或位置
+          const s = State.currentSave;
+          if (s && s.teams[teamIdx]) {
+            s.teams[teamIdx].avatarId = chosenId;
+            State.saveAll();
+          }
+
+          this.close();
+          SetupView.renderTeamSetup();
+          UI.toast(`✨ 已換成【${getAvatarMeta(chosenId).name}】造型！`);
+        });
+      });
+
+      document.getElementById('avatar-modal').classList.remove('hidden');
+      syncModalBodyClass();
+    },
+
+    close() {
+      document.getElementById('avatar-modal').classList.add('hidden');
+      syncModalBodyClass();
+    }
+  };
+
   const SetupView = {
     render() {
       document.getElementById('setup-mascot').innerHTML = SVG.mascot('happy');
@@ -995,9 +864,7 @@
         const canDel = names.length > 1;
         return `
           <div class="class-slot-item ${active}" data-class="${escapeHtml(name)}">
-            <div class="class-slot-name">
-              <span>${goalEmoji} ${escapeHtml(name)}</span>
-            </div>
+            <div class="class-slot-name"><span>${goalEmoji} ${escapeHtml(name)}</span></div>
             <div class="class-slot-meta">⭐ ${s.totalStars}/${s.targetStars} ・ ${modeTxt}</div>
             ${canDel ? `<button type="button" class="slot-del-btn" data-del-class="${escapeHtml(name)}" title="刪除此班級存檔">✕</button>` : ''}
           </div>
@@ -1054,7 +921,6 @@
       document.getElementById('goal-monster').classList.toggle('active', d.goal === 'monster');
       document.getElementById('target-stars-val').textContent = d.targetStars;
 
-      // 對抗模式至少需要 2 組
       const btn1 = document.getElementById('count-btn-1');
       btn1.disabled = d.mode === 'versus';
       if (d.mode === 'versus' && d.teamCount < 2) {
@@ -1068,17 +934,40 @@
         btn.classList.toggle('active', Number(btn.dataset.count) === d.teamCount);
       });
 
+      // 確保啟用組別沒有重複造型
+      const usedAv = new Set();
+      for (let i = 0; i < d.teamCount; i++) {
+        let av = d.teamAvatars[i] || DEFAULT_TEAM_AVATARS[i];
+        if (usedAv.has(av)) {
+          const free = PLAYER_AVATARS.find(a => !usedAv.has(a.id));
+          if (free) av = free.id;
+        }
+        usedAv.add(av);
+        d.teamAvatars[i] = av;
+      }
+
       const grid = document.getElementById('team-names-grid');
       grid.innerHTML = '';
       for (let i = 0; i < d.teamCount; i++) {
         const preset = TEAM_PRESETS[i];
+        const avatarId = d.teamAvatars[i];
+        const avMeta = getAvatarMeta(avatarId);
+
         const wrap = document.createElement('div');
         wrap.className = 'team-name-field';
-        wrap.style.backgroundColor = preset.bg;
+        wrap.style.backgroundColor = avMeta.bg;
         wrap.innerHTML = `
-          <div class="team-token-dot">${SVG.teamPawn(preset)}</div>
-          <input type="text" maxlength="10" value="${escapeHtml(d.teamNames[i] || preset.name)}" data-team-idx="${i}" aria-label="第${i + 1}組名稱"/>
+          <button type="button" class="team-avatar-btn" data-pick-team="${i}" title="點擊更換方塊造型">
+            ${SVG.teamPawn({ avatarId }, { index: i })}
+            <span class="avatar-edit-badge">換裝</span>
+          </button>
+          <div class="team-field-inputs">
+            <input type="text" maxlength="10" value="${escapeHtml(d.teamNames[i] || preset.name)}" data-team-idx="${i}" aria-label="第${i + 1}組名稱"/>
+            <span class="team-avatar-label">造型：${escapeHtml(avMeta.name)}</span>
+          </div>
         `;
+
+        wrap.querySelector('.team-avatar-btn').addEventListener('click', () => AvatarModal.open(i));
         wrap.querySelector('input').addEventListener('input', (e) => {
           State.setupDraft.teamNames[i] = e.target.value;
         });
@@ -1099,24 +988,42 @@
         s.usedQuestionIds = {};
         s.victoryShown = false;
         s.hasStarted = true;
-        s.teams = Array.from({ length: d.teamCount }, (_, i) => ({
-          ...TEAM_PRESETS[i],
-          name: (d.teamNames[i] || '').trim() || TEAM_PRESETS[i].name,
-          pos: 0,
-          stars: 0,
-          skipNext: false
-        }));
+        s.teams = Array.from({ length: d.teamCount }, (_, i) => {
+          const avId = d.teamAvatars[i] || DEFAULT_TEAM_AVATARS[i];
+          const avMeta = getAvatarMeta(avId);
+          return {
+            ...TEAM_PRESETS[i],
+            name: (d.teamNames[i] || '').trim() || TEAM_PRESETS[i].name,
+            avatarId: avId,
+            color: avMeta.color,
+            bg: avMeta.bg,
+            pos: 0,
+            stars: 0,
+            skipNext: false
+          };
+        });
+        State.saveAll();
+      } else {
+        normalizeClassSave(s);
+        // 續玩時套用造型顏色（保留隊名、分數與棋盤位置）
+        s.teams.forEach((t, i) => {
+          const avMeta = getAvatarMeta(getTeamAvatarId(t, i));
+          t.color = avMeta.color;
+          t.bg = avMeta.bg;
+        });
         State.saveAll();
       }
+
+      document.getElementById('title-screen').classList.remove('active');
       document.getElementById('setup-screen').classList.remove('active');
       document.getElementById('game-screen').classList.add('active');
       BoardView.renderAll();
-      BoardView.setMascot('happy', `歡迎來到【${s.className}】的情緒大冒險！輪到「${s.teams[s.currentTeamIndex].name}」擲骰子囉！`);
+      BoardView.setMascot('happy', `歡迎登上【${s.className}】的方塊島！輪到「${s.teams[s.currentTeamIndex].name}」擲骰子囉！`);
     }
   };
 
   // =========================================================================
-  // 七、24 格大螢幕主棋盤與核心流程
+  // 七、24 格立體積木主棋盤與核心流程
   // =========================================================================
   const BoardView = {
     renderAll() {
@@ -1129,7 +1036,6 @@
 
     renderBoardTiles() {
       const grid = document.getElementById('board-grid');
-      // 清除舊格子（保留 #board-center）
       grid.querySelectorAll('.board-tile').forEach(el => el.remove());
       const center = document.getElementById('board-center');
 
@@ -1138,14 +1044,16 @@
         const tile = document.createElement('div');
         const isStart = catId === 'start';
         const meta = isStart
-          ? { shortName: '起點', subtitle: '經過+1⭐', color: '#FBE39B' }
+          ? { shortName: '起點', name: '起點', subtitle: '經過送全班 +1 顆星' }
           : CATEGORY_META[catId];
+        const pal = TILE_BLOCK_PALETTE[catId] || TILE_BLOCK_PALETTE.happy;
 
         tile.className = `board-tile ${isStart ? 'tile-start' : ''}`;
         tile.id = `board-tile-${idx}`;
         tile.style.gridColumn = coord.col;
         tile.style.gridRow = coord.row;
-        tile.style.setProperty('--tile-bg', meta.color);
+        tile.style.setProperty('--tile-top', pal.top);
+        tile.style.setProperty('--tile-side', pal.side);
 
         tile.innerHTML = `
           <span class="tile-num">${idx === 0 ? 'GO' : idx}</span>
@@ -1155,10 +1063,12 @@
           <div class="tile-pawns" id="tile-pawns-${idx}"></div>
         `;
 
-        // 觸控防呆：單點格子僅溫和提示名稱，不誤觸開題
+        // 單點格子仍只顯示說明，避免孩子誤觸抽題
         tile.addEventListener('click', () => {
           SFX.click();
-          const desc = isStart ? '起點：每次經過直接送全班 +1 顆星！' : `第 ${idx} 格【${meta.name}】：${meta.subtitle}`;
+          const desc = isStart
+            ? '起點：每次經過直接送全班 +1 顆星星！'
+            : `第 ${idx} 格【${meta.name}】：${meta.subtitle}`;
           this.setMascot('happy', desc);
         });
 
@@ -1169,21 +1079,37 @@
     renderPawns(hoppingTeamIdx = -1) {
       const s = State.currentSave;
       if (!s) return;
+      const byTile = Array.from({ length: 24 }, () => []);
+      s.teams.forEach((team, idx) => {
+        const p = ((team.pos % 24) + 24) % 24;
+        byTile[p].push({ team, idx });
+      });
+
       for (let i = 0; i < 24; i++) {
         const dock = document.getElementById(`tile-pawns-${i}`);
-        if (dock) dock.innerHTML = '';
+        if (!dock) continue;
+        dock.innerHTML = '';
+        dock.classList.remove('multi-2', 'multi-many');
+        const group = byTile[i];
+        if (group.length === 2) dock.classList.add('multi-2');
+        else if (group.length >= 3) dock.classList.add('multi-many');
+
+        group.forEach(({ team, idx }) => {
+          const avMeta = getAvatarMeta(getTeamAvatarId(team, idx));
+          const p = document.createElement('div');
+          p.className = 'board-pawn';
+          p.style.setProperty('--pawn-color', avMeta.color);
+          p.style.setProperty('--pawn-bg', avMeta.bg);
+          if (idx === s.currentTeamIndex) p.classList.add('is-current');
+          if (idx === hoppingTeamIdx) p.classList.add('hopping');
+          p.title = `${team.name}（${avMeta.name}）`;
+          p.innerHTML = `
+            ${idx === s.currentTeamIndex ? '<span class="pawn-turn-arrow" aria-hidden="true">▼</span>' : ''}
+            ${SVG.teamPawn(team, { index: idx })}
+          `;
+          dock.appendChild(p);
+        });
       }
-      s.teams.forEach((team, idx) => {
-        const dock = document.getElementById(`tile-pawns-${team.pos}`);
-        if (!dock) return;
-        const p = document.createElement('div');
-        p.className = 'board-pawn';
-        if (idx === s.currentTeamIndex) p.classList.add('is-current');
-        if (idx === hoppingTeamIdx) p.classList.add('hopping');
-        p.title = team.name;
-        p.innerHTML = SVG.teamPawn(team);
-        dock.appendChild(p);
-      });
     },
 
     renderHud() {
@@ -1208,33 +1134,31 @@
         ? SVG.flowerTree(stage)
         : SVG.emotionMonster(stage);
 
-      // 隊伍列
       const strip = document.getElementById('teams-strip');
       strip.innerHTML = s.teams.map((t, idx) => {
         const isCur = idx === s.currentTeamIndex;
         const skipTag = t.skipNext ? ' ⏸️' : '';
         return `
           <div class="team-hud-chip ${isCur ? 'active-team' : ''} ${t.skipNext ? 'skipped-team' : ''}">
-            <span class="team-chip-ico">${SVG.teamPawn(t)}</span>
+            <span class="team-chip-ico">${SVG.teamPawn(t, { index: idx })}</span>
             <span>${escapeHtml(t.name)}${skipTag}</span>
             <span class="team-chip-stars">⭐ ${t.stars}</span>
+            ${isCur ? '<span class="team-turn-pill-tag">輪到你</span>' : ''}
           </div>
         `;
       }).join('');
 
       const curTeam = s.teams[s.currentTeamIndex];
       document.getElementById('turn-team-name').textContent = curTeam.name;
-      document.getElementById('turn-dot').style.backgroundColor = curTeam.color;
+      document.getElementById('turn-avatar-mini').innerHTML = SVG.teamPawn(curTeam, { index: s.currentTeamIndex });
 
-      const rollBtn = document.getElementById('btn-roll-dice');
-      rollBtn.disabled = State.isRolling;
+      document.getElementById('btn-roll-dice').disabled = State.isRolling;
+      document.getElementById('btn-next-turn').disabled = State.isRolling;
     },
 
     setMascot(mood = 'happy', speech = '') {
       document.getElementById('board-mascot-svg').innerHTML = SVG.mascot(mood);
-      if (speech) {
-        document.getElementById('mascot-speech').textContent = speech;
-      }
+      if (speech) document.getElementById('mascot-speech').textContent = speech;
     },
 
     highlightTile(idx) {
@@ -1245,26 +1169,29 @@
       }
     },
 
-    /** 擲骰子與棋子逐格彈跳動畫 */
+    /** 防連點擲骰子 ＋ 逐格跳動與落地回彈 */
     async rollDice() {
       if (State.isRolling) return;
+      State.isRolling = true;
+      const rollBtn = document.getElementById('btn-roll-dice');
+      const skipBtn = document.getElementById('btn-next-turn');
+      rollBtn.disabled = true;
+      skipBtn.disabled = true;
+
       const s = State.currentSave;
       const curTeam = s.teams[s.currentTeamIndex];
 
-      // 檢查是否有被三色豆等效果暫停一回合
       if (curTeam.skipNext) {
         curTeam.skipNext = false;
         State.saveAll();
-        UI.toast(`🫛「${curTeam.name}」這回合休息一下，下回合馬上回歸！`);
+        UI.toast(`🫛「${curTeam.name}」這回合休息一下，下回合馬上出發！`);
+        State.isRolling = false;
         this.nextTurn();
         return;
       }
 
-      State.isRolling = true;
-      const rollBtn = document.getElementById('btn-roll-dice');
       const diceBox = document.getElementById('dice-display');
       const diceText = document.getElementById('dice-btn-text');
-      rollBtn.disabled = true;
       diceBox.classList.add('rolling');
       diceText.textContent = '骰子滾動中…';
       this.setMascot('surprise', `加油加油！「${curTeam.name}」會擲出幾點呢？`);
@@ -1273,7 +1200,7 @@
       for (let i = 0; i < 11; i++) {
         diceBox.innerHTML = SVG.diceFace(Math.floor(Math.random() * 6) + 1);
         SFX.diceTick();
-        await wait(75);
+        await wait(70);
       }
 
       diceBox.classList.remove('rolling');
@@ -1282,12 +1209,11 @@
       this.setMascot('cheer', `哇！「${curTeam.name}」擲出 ${finalNum} 點，前進 ${finalNum} 步！`);
 
       await this.moveTeamSteps(s.currentTeamIndex, finalNum, true);
-      diceText.textContent = '點我擲骰子！';
+      diceText.textContent = '擲骰子！';
       State.isRolling = false;
       this.renderHud();
     },
 
-    /** 棋子逐格前進或後退，經過起點自動送全班 +1 星 */
     async moveTeamSteps(teamIdx, steps, triggerLanding = true) {
       const s = State.currentSave;
       const team = s.teams[teamIdx];
@@ -1296,7 +1222,7 @@
       let passedStart = false;
 
       for (let i = 0; i < absSteps; i++) {
-        await wait(290);
+        await wait(280);
         const prevPos = team.pos;
         team.pos = (team.pos + dir + 24) % 24;
         if (dir > 0 && prevPos !== 0 && team.pos === 0) {
@@ -1314,11 +1240,11 @@
         const startTile = document.getElementById('board-tile-0');
         const r = startTile.getBoundingClientRect();
         await this.awardStars(1, teamIdx, r.left + r.width / 2, r.top + r.height / 2, null, false);
-        await wait(650);
+        await wait(550);
       }
 
       if (triggerLanding) {
-        await wait(240);
+        await wait(220);
         const catId = State.boardLayout[team.pos];
         if (catId === 'start') {
           if (!passedStart) {
@@ -1343,10 +1269,9 @@
       this.renderHud();
       this.renderPawns();
       const nextTeam = s.teams[s.currentTeamIndex];
-      this.setMascot('happy', `現在換「${nextTeam.name}」上場囉！請點擊下方擲骰子！`);
+      this.setMascot('happy', `現在換「${nextTeam.name}」上場囉！請按下方大按鈕擲骰子！`);
     },
 
-    /** 加星、播放飛翔星星動畫、觸發階段升級與破關判定 */
     awardStars(amount, teamIdx, originX, originY, borrowTeamIdx = null, advanceTurnAfter = true) {
       return new Promise((resolve) => {
         const s = State.currentSave;
@@ -1356,7 +1281,6 @@
           s.totalStars += amount;
           if (s.teams[teamIdx]) s.teams[teamIdx].stars += amount;
 
-          // 對抗模式「借光／互相鼓勵」額外送 1 顆星給幫手組
           if (borrowTeamIdx !== null && s.teams[borrowTeamIdx] && borrowTeamIdx !== teamIdx) {
             s.teams[borrowTeamIdx].stars += 1;
             s.totalStars += 1;
@@ -1368,10 +1292,13 @@
           this.renderHud();
           this.renderTeacherDrawerControls();
 
-          if (newStage > prevStage && newStage < 3) {
+          if (newStage > prevStage) {
             SFX.levelUp();
+            UI.triggerLevelUpGlow();
             const meta = UI.goalStageMeta(s.goal, newStage);
-            UI.toast(`✨ 進化啦！${meta.badge}！`, 3000);
+            if (newStage < 3) {
+              UI.toast(`✨ 夥伴長大啦！${meta.badge}！`, 3000);
+            }
             this.setMascot('cheer', meta.caption);
           } else {
             this.setMascot('cheer', `太棒了！獲得 ${amount} 顆閃亮星星！`);
@@ -1382,7 +1309,7 @@
             State.saveAll();
             setTimeout(() => VictoryModal.open(), 650);
           } else if (advanceTurnAfter) {
-            setTimeout(() => this.nextTurn(), 550);
+            setTimeout(() => this.nextTurn(), 520);
           }
           resolve();
         });
@@ -1417,6 +1344,7 @@
       starList.querySelectorAll('.mini-round-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           SFX.click();
+          const prevStage = UI.goalStage(s.totalStars, s.targetStars);
           const delta = Number(btn.dataset.delta);
           if (btn.dataset.adj === 'total') {
             s.totalStars = Math.max(0, s.totalStars + delta);
@@ -1427,8 +1355,24 @@
             s.totalStars = Math.max(0, s.totalStars + (s.teams[idx].stars - prev));
           }
           State.saveAll();
+          const newStage = UI.goalStage(s.totalStars, s.targetStars);
+          if (s.totalStars < s.targetStars) s.victoryShown = false;
           this.renderHud();
           this.renderTeacherDrawerControls();
+          if (newStage !== prevStage) {
+            const meta = UI.goalStageMeta(s.goal, newStage);
+            this.setMascot(newStage > prevStage ? 'cheer' : 'happy', meta.caption);
+          }
+          if (newStage > prevStage) {
+            SFX.levelUp();
+            UI.triggerLevelUpGlow();
+          }
+          if (s.totalStars >= s.targetStars && !s.victoryShown) {
+            s.victoryShown = true;
+            State.saveAll();
+            document.getElementById('teacher-drawer').classList.add('hidden');
+            setTimeout(() => VictoryModal.open(), 400);
+          }
         });
       });
 
@@ -1446,7 +1390,7 @@
   };
 
   // =========================================================================
-  // 八、互動題目卡引擎（含情緒偵探／果園放鬆／是非／機會命運反轉）
+  // 八、互動題目卡引擎
   // =========================================================================
   const QuestionModal = {
     orchardTimer: null,
@@ -1468,14 +1412,11 @@
         meta,
         question: q,
         teamIdx,
-        // 偵探專用狀態
         detectiveCluesOpen: [false, false, false],
         detectiveScenarioIdx: Math.floor(Math.random() * ((q.clues && q.clues.scenarios.length) || 1)),
         detectiveSolved: false,
-        // 機會命運狀態
         twistRevealed: false,
         twistEffectDone: false,
-        // 唸題文本
         ttsText: ''
       };
 
@@ -1489,40 +1430,32 @@
         SFX.cardOpen();
       }
 
-      // 標頭
-      const header = document.getElementById('q-header');
-      header.style.backgroundColor = meta.color;
+      const pal = TILE_BLOCK_PALETTE[drawn.catId] || TILE_BLOCK_PALETTE.happy;
+      document.getElementById('q-header').style.backgroundColor = pal.top;
       document.getElementById('q-cat-icon').innerHTML = SVG.tileIcon(drawn.catId);
       document.getElementById('q-cat-name').textContent = meta.name;
       document.getElementById('q-cat-sub').textContent = meta.subtitle;
 
-      // 小花老師迷你頭像
       const mood = meta.type === 'detective' ? 'thinking'
         : (meta.type === 'chance' || meta.type === 'fate') ? 'surprise'
         : meta.type === 'orchard' ? 'calm' : 'happy';
       document.getElementById('q-mascot-mini').innerHTML = SVG.mascot(mood);
 
-      // 重置推薦評分樣式與借光列
       document.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('recommended-rate'));
       this.setupBorrowLightBar(teamIdx);
 
-      // 依題型渲染主內容
       const body = document.getElementById('q-body');
       body.innerHTML = '';
+      body.scrollTop = 0;
 
-      if (meta.type === 'detective') {
-        this.renderDetective(body);
-      } else if (meta.type === 'orchard') {
-        this.renderOrchard(body);
-      } else if (meta.type === 'truefalse') {
-        this.renderTrueFalse(body);
-      } else if (meta.type === 'chance' || meta.type === 'fate') {
-        this.renderTwistCard(body);
-      } else {
-        this.renderStandard(body);
-      }
+      if (meta.type === 'detective') this.renderDetective(body);
+      else if (meta.type === 'orchard') this.renderOrchard(body);
+      else if (meta.type === 'truefalse') this.renderTrueFalse(body);
+      else if (meta.type === 'chance' || meta.type === 'fate') this.renderTwistCard(body);
+      else this.renderStandard(body);
 
       document.getElementById('question-modal').classList.remove('hidden');
+      syncModalBodyClass();
     },
 
     setupBorrowLightBar(teamIdx) {
@@ -1548,23 +1481,19 @@
       clearInterval(this.inlineTimer);
       document.getElementById('question-modal').classList.add('hidden');
       State.activeCard = null;
-      if (advanceTurn) {
-        BoardView.nextTurn();
-      }
+      syncModalBodyClass();
+      if (advanceTurn) BoardView.nextTurn();
     },
 
-    /** 一般題型（身體小魔法、開心小雷達、我會想辦法、身體充電站、小小戲精、溫暖傳聲筒） */
     renderStandard(body) {
       const { meta, question } = State.activeCard;
       State.activeCard.ttsText = `${meta.name}。${question.text}`;
-
       body.innerHTML = `
         <div class="q-main-prompt">${escapeHtml(question.text)}</div>
-        <div class="q-sub-tip">💡 討論或示範完畢後，請老師點選下方星星給這組掌聲喔！</div>
+        <div class="q-sub-tip">💡 討論或示範完畢後，請老師點選下方星星送給這組夥伴喔！</div>
       `;
     },
 
-    /** 是非快問快答（動身體比 O / X） */
     renderTrueFalse(body) {
       const { question } = State.activeCard;
       State.activeCard.ttsText = `是非快問快答！請用身體比出 O 或 X。${question.text}`;
@@ -1606,7 +1535,6 @@
       });
     },
 
-    /** 情緒小偵探（3 張翻牌線索 ＋ A/B/C 情境切換 ＋ 3 大情緒表情按鈕） */
     renderDetective(body) {
       const card = State.activeCard;
       const q = card.question;
@@ -1629,7 +1557,7 @@
         body.innerHTML = `
           <div class="detective-status-bar">
             <span>🔍 翻越少張線索猜對，星星越多喔！</span>
-            <span class="pill-badge badge-orange">已翻開 ${openedCount} / 3 張線索（目前猜對推薦 ${'⭐'.repeat(recStars)}）</span>
+            <span class="pill-badge badge-gold">已翻開 ${openedCount} / 3 張線索（目前猜對推薦 ${'⭐'.repeat(recStars)}）</span>
           </div>
 
           <div class="detective-clues-grid">
@@ -1668,7 +1596,6 @@
           </div>
         `;
 
-        // 綁定翻牌
         body.querySelectorAll('[data-clue]').forEach(el => {
           el.addEventListener('click', (e) => {
             if (e.target.closest('#btn-swap-scenario')) return;
@@ -1691,7 +1618,6 @@
           });
         }
 
-        // 綁定情緒選項猜題
         body.querySelectorAll('.emotion-choice-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             if (card.detectiveSolved) return;
@@ -1722,7 +1648,6 @@
       renderInner();
     },
 
-    /** 果園小幫手：漸進式肌肉放鬆（前3秒用力暖橘黃 → 後5秒放鬆薄荷綠 + 動態 SVG + 圓形計時） */
     renderOrchard(body) {
       const q = State.activeCard.question;
       State.activeCard.ttsText = `果園小幫手，${q.title}。${q.text}`;
@@ -1736,19 +1661,19 @@
             ${SVG.orchardAnim(q.animType || 'apple')}
           </div>
           <div class="orchard-right">
-            <div class="pill-badge badge-orange">🍎 ${escapeHtml(q.title)}（${escapeHtml(q.bodyPart || '全身放鬆')}）</div>
+            <div class="pill-badge badge-gold">🍎 ${escapeHtml(q.title)}（${escapeHtml(q.bodyPart || '全身放鬆')}）</div>
             <div class="orchard-phase-badge" id="orc-phase-badge">準備開始放鬆魔法！</div>
             <div class="orchard-ring-wrap">
               <svg viewBox="0 0 116 116" class="orchard-ring-svg">
-                <circle cx="58" cy="58" r="${radius}" fill="none" stroke="rgba(75,53,38,0.16)" stroke-width="11"/>
-                <circle id="orc-ring-progress" cx="58" cy="58" r="${radius}" fill="none" stroke="#E87A47" stroke-width="11"
+                <circle cx="58" cy="58" r="${radius}" fill="none" stroke="rgba(22,50,84,0.16)" stroke-width="11"/>
+                <circle id="orc-ring-progress" cx="58" cy="58" r="${radius}" fill="none" stroke="#FF7E36" stroke-width="11"
                         stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="0"/>
               </svg>
               <span class="orchard-ring-num" id="orc-timer-num">3+5</span>
             </div>
             <div class="orchard-cue-text" id="orc-cue-text">${escapeHtml(q.text)}</div>
             <div class="orchard-btn-row" id="orc-btn-row">
-              <button type="button" class="btn-primary btn-sm" id="btn-orc-start" style="font-size:1.08rem;padding:10px 24px;">▶️ 開始跟著做（3秒→5秒）</button>
+              <button type="button" class="btn-block-gold btn-sm" id="btn-orc-start" style="font-size:1.06rem;padding:10px 24px;">▶️ 開始跟著做（3秒→5秒）</button>
             </div>
           </div>
         </div>
@@ -1763,14 +1688,13 @@
         const cueEl = document.getElementById('orc-cue-text');
         const btnRow = document.getElementById('orc-btn-row');
 
-        btnRow.innerHTML = `<span class="pill-badge badge-green">跟著畫面和聲音一起做喔～</span>`;
+        btnRow.innerHTML = `<span class="pill-badge badge-grass">跟著畫面和聲音一起做喔～</span>`;
 
-        // 階段 1：前 3 秒【用力！】
         stage.classList.remove('phase-relax');
         stage.classList.add('phase-tense');
         badge.textContent = '💪 用力！堅持住！';
         cueEl.textContent = q.tenseCue || q.text;
-        ring.style.stroke = '#E87A47';
+        ring.style.stroke = '#FF7E36';
         SFX.tenseCharge();
         document.getElementById('q-mascot-mini').innerHTML = SVG.mascot('surprise');
 
@@ -1786,8 +1710,7 @@
           if (elapsedMs <= tenseMs) {
             const left = Math.ceil((tenseMs - elapsedMs) / 1000);
             numEl.textContent = Math.max(1, left);
-            const prog = elapsedMs / tenseMs;
-            ring.style.strokeDashoffset = circumference * prog;
+            ring.style.strokeDashoffset = circumference * (elapsedMs / tenseMs);
           } else if (elapsedMs <= totalMs) {
             if (!enteredRelax) {
               enteredRelax = true;
@@ -1795,15 +1718,14 @@
               stage.classList.add('phase-relax');
               badge.textContent = '🌿 放輕鬆～呼～';
               cueEl.textContent = q.relaxCue || '全部放開，感覺身體軟綿綿的好舒服～';
-              ring.style.stroke = '#466D53';
+              ring.style.stroke = '#3B9620';
               SFX.relaxRelease();
               document.getElementById('q-mascot-mini').innerHTML = SVG.mascot('calm');
             }
             const relElapsed = elapsedMs - tenseMs;
             const left = Math.ceil((relaxMs - relElapsed) / 1000);
             numEl.textContent = Math.max(1, left);
-            const prog = relElapsed / relaxMs;
-            ring.style.strokeDashoffset = circumference * prog;
+            ring.style.strokeDashoffset = circumference * (relElapsed / relaxMs);
           } else {
             clearInterval(this.orchardTimer);
             SFX.correct();
@@ -1814,8 +1736,8 @@
             document.querySelector('.rate-3').classList.add('recommended-rate');
 
             btnRow.innerHTML = `
-              <button type="button" class="btn-outline btn-lg" id="btn-orc-again">🔄 再做一次</button>
-              <button type="button" class="btn-mint btn-lg" id="btn-orc-claim">⭐ 完成領星星 (+2)</button>
+              <button type="button" class="btn-block-white" id="btn-orc-again">🔄 再做一次</button>
+              <button type="button" class="btn-block-grass" id="btn-orc-claim">⭐ 完成領星星 (+2)</button>
             `;
             document.getElementById('btn-orc-again').addEventListener('click', runCycle);
             document.getElementById('btn-orc-claim').addEventListener('click', (ev) => {
@@ -1829,7 +1751,6 @@
       document.getElementById('btn-orc-start').addEventListener('click', runCycle);
     },
 
-    /** 去說教「突發小確幸／今日水逆」兩段式點擊反轉特效卡 */
     renderTwistCard(body) {
       const card = State.activeCard;
       const q = card.question;
@@ -1855,24 +1776,23 @@
             renderInner();
           });
         } else {
-          // 產生快速行動按鈕（移動棋子／倒數計時器／免罰等）
           let actionBtns = '';
           if (q.timerSeconds && q.timerSeconds > 0) {
             actionBtns += `<button type="button" class="inline-timer-btn" id="btn-inline-timer">⏱️ 開始 ${q.timerSeconds} 秒倒數</button>`;
           }
           if (q.effect && !card.twistEffectDone) {
             if (q.effect.type === 'move_and_star') {
-              actionBtns += `<button type="button" class="btn-mint btn-lg" id="btn-apply-effect">🚀 立刻往前跳 ${q.effect.steps} 步 ＋ 拿 ${q.effect.stars} 星！</button>`;
+              actionBtns += `<button type="button" class="btn-block-grass" id="btn-apply-effect">🚀 立刻往前跳 ${q.effect.steps} 步 ＋ 拿 ${q.effect.stars} 星！</button>`;
             } else if (q.effect.type === 'move_forward') {
-              actionBtns += `<button type="button" class="btn-mint btn-lg" id="btn-apply-effect">🚀 甩完毛毛蟲！前進 ${q.effect.steps} 格！</button>`;
+              actionBtns += `<button type="button" class="btn-block-grass" id="btn-apply-effect">🚀 甩完毛毛蟲！前進 ${q.effect.steps} 格！</button>`;
             } else if (q.effect.type === 'move_or_dodge') {
-              actionBtns += `<button type="button" class="btn-outline" id="btn-apply-effect">😅 沒過關，退後 ${Math.abs(q.effect.steps)} 格</button>`;
+              actionBtns += `<button type="button" class="btn-block-white" id="btn-apply-effect">😅 沒過關，退後 ${Math.abs(q.effect.steps)} 格</button>`;
             } else if (q.effect.type === 'skip_or_dodge') {
-              actionBtns += `<button type="button" class="btn-outline" id="btn-apply-effect">🫛 老師沒笑出來，下回合休息一次</button>`;
+              actionBtns += `<button type="button" class="btn-block-white" id="btn-apply-effect">🫛 老師沒笑出來，下回合休息一次</button>`;
             } else if (q.effect.type === 'share_star') {
-              actionBtns += `<button type="button" class="btn-mint btn-lg" id="btn-apply-effect">🤝 好朋友借光！一起領星星！</button>`;
+              actionBtns += `<button type="button" class="btn-block-grass" id="btn-apply-effect">🤝 好朋友借光！一起領星星！</button>`;
             } else if (q.effect.type === 'advance_and_gift') {
-              actionBtns += `<button type="button" class="btn-mint btn-lg" id="btn-apply-effect">💌 前進 ${q.effect.steps} 格並送分數最低組 +1 星！</button>`;
+              actionBtns += `<button type="button" class="btn-block-grass" id="btn-apply-effect">💌 前進 ${q.effect.steps} 格並送分數最低組 +1 星！</button>`;
             }
           }
 
@@ -1939,7 +1859,6 @@
                 this.close(false);
                 await BoardView.awardStars(s.mode === 'coop' ? 2 : 1, teamIdx, r.left, r.top, s.mode === 'versus' ? otherIdx : null, true);
               } else if (eff.type === 'advance_and_gift') {
-                // 找出分數最低的組別
                 let minIdx = 0;
                 s.teams.forEach((t, idx) => {
                   if (t.stars < s.teams[minIdx].stars) minIdx = idx;
@@ -1957,7 +1876,6 @@
       renderInner();
     },
 
-    /** 老師點選 1/2/3 星評分 */
     submitRating(stars, originX, originY) {
       if (!State.activeCard) return;
       const teamIdx = State.activeCard.teamIdx;
@@ -1973,7 +1891,7 @@
   };
 
   // =========================================================================
-  // 九、求救愛心小幫手（請好朋友提示 / 偷看 2 選 1 小提示）
+  // 九、求救愛心小幫手
   // =========================================================================
   const HelpModal = {
     open() {
@@ -1984,10 +1902,12 @@
       res.classList.add('hidden');
       res.innerHTML = '';
       document.getElementById('help-modal').classList.remove('hidden');
+      syncModalBodyClass();
     },
 
     close() {
       document.getElementById('help-modal').classList.add('hidden');
+      syncModalBodyClass();
     },
 
     pickFriend() {
@@ -2005,7 +1925,7 @@
       } else {
         res.innerHTML = `
           <div>🤝 <strong>全班都是神隊友！</strong></div>
-          <div class="help-hint-item">快點點名班上一位好朋友（或請同桌小夥伴）一起幫你想一個超棒的點子吧！</div>
+          <div class="help-hint-item">快點名班上一位好朋友（或請旁邊的小夥伴）一起幫你想一個超棒的點子吧！</div>
         `;
       }
     },
@@ -2018,7 +1938,6 @@
       res.classList.remove('hidden');
 
       if (card.meta.type === 'detective') {
-        // 偵探題直接刪去 1 個錯誤選項，變成 2 選 1！
         const wrongOpts = q.options.filter(o => o !== q.answer);
         const toRemove = wrongOpts[0];
         const btn = document.querySelector(`.emotion-choice-btn[data-opt="${CSS.escape(toRemove)}"]`);
@@ -2044,7 +1963,7 @@
   };
 
   // =========================================================================
-  // 十、破關慶祝 ＆ 下課前收心儀式（聞花香、吹泡泡）
+  // 十、破關慶祝 ＆ 下課前收心儀式
   // =========================================================================
   const VictoryModal = {
     breathTimers: [],
@@ -2071,6 +1990,7 @@
       summary.innerHTML = `<span class="victory-stat-pill">全班總星星：⭐ ${s.totalStars} 顆</span>${s.mode === 'versus' ? teamPills : ''}`;
 
       document.getElementById('victory-modal').classList.remove('hidden');
+      syncModalBodyClass();
       UI.startCelebrationCanvas();
     },
 
@@ -2078,6 +1998,7 @@
       this.clearBreathTimers();
       UI.stopCelebrationCanvas();
       document.getElementById('victory-modal').classList.add('hidden');
+      syncModalBodyClass();
     },
 
     openCooldown() {
@@ -2106,14 +2027,12 @@
       btn.disabled = true;
       bubbleBox.innerHTML = '';
 
-      // 4 秒聞花香（吸氣）
       SFX.breathIn();
       circle.className = 'breath-circle inhale';
       inner.textContent = '🌻';
       prompt.textContent = '用鼻子慢慢吸氣……聞一聞香香的太陽花……（1、2、3、4）';
       TTS.speak('用鼻子慢慢吸氣，聞一聞香香的太陽花。');
 
-      // 4 秒吹泡泡（吐氣）
       const t1 = setTimeout(() => {
         SFX.breathOut();
         circle.className = 'breath-circle exhale';
@@ -2121,21 +2040,19 @@
         prompt.textContent = '嘴巴嘟起來，輕輕地、慢慢地吹出好多透明大泡泡……呼～～';
         TTS.speak('輕輕地，慢慢地吹出大泡泡，呼。');
 
-        // 飄出柔和肥皂泡泡
         for (let i = 0; i < 12; i++) {
           const b = document.createElement('div');
           b.className = 'soap-bubble';
-          const sz = 18 + Math.random() * 28;
+          const sz = 16 + Math.random() * 26;
           b.style.width = `${sz}px`;
           b.style.height = `${sz}px`;
-          b.style.left = `${35 + Math.random() * 150}px`;
-          b.style.bottom = `${40 + Math.random() * 50}px`;
+          b.style.left = `${30 + Math.random() * 140}px`;
+          b.style.bottom = `${30 + Math.random() * 45}px`;
           b.style.animationDelay = `${i * 0.22}s`;
           bubbleBox.appendChild(b);
         }
       }, 4200);
 
-      // 收尾
       const t2 = setTimeout(() => {
         SFX.relaxRelease();
         circle.className = 'breath-circle';
@@ -2150,7 +2067,7 @@
   };
 
   // =========================================================================
-  // 十一、老師題庫管理後台（啟用類別篩選 + 完整 CRUD + JSON 匯入匯出）
+  // 十一、老師題庫管理後台
   // =========================================================================
   const AdminModal = {
     currentCat: 'detective',
@@ -2163,11 +2080,12 @@
       this.renderQuestionList();
       document.getElementById('admin-q-form-wrap').classList.add('hidden');
       document.getElementById('admin-modal').classList.remove('hidden');
+      syncModalBodyClass();
     },
 
     close() {
       document.getElementById('admin-modal').classList.add('hidden');
-      // 即時更新棋盤
+      syncModalBodyClass();
       if (document.getElementById('game-screen').classList.contains('active')) {
         BoardView.renderAll();
       }
@@ -2189,7 +2107,7 @@
             <input type="checkbox" value="${catId}" ${isOn ? 'checked' : ''} />
             <div>
               <div>${meta.name}</div>
-              <small style="color:var(--ink-soft)">${meta.subtitle}（${count} 題）</small>
+              <small style="color:var(--navy-soft)">${meta.subtitle}（${count} 題）</small>
             </div>
           </label>
         `;
@@ -2306,38 +2224,30 @@
         fieldsHtml = `
           <div class="form-grid-2">
             <label class="form-field">謎底情緒（例：生氣）
-              <input id="f-answer" class="storybook-input" value="${escapeHtml(item ? item.answer : '')}" placeholder="例：生氣"/>
+              <input id="f-answer" class="block-input" value="${escapeHtml(item ? item.answer : '')}" placeholder="例：生氣"/>
             </label>
             <label class="form-field">三個選項（用逗號分隔，須包含謎底）
-              <input id="f-options" class="storybook-input" value="${escapeHtml(item ? item.options.join(', ') : '生氣, 開心, 害怕')}"/>
+              <input id="f-options" class="block-input" value="${escapeHtml(item ? item.options.join(', ') : '生氣, 開心, 害怕')}"/>
             </label>
           </div>
           <div class="form-grid-2">
             <label class="form-field">線索 1：身體感覺
-              <input id="f-body" class="storybook-input" value="${escapeHtml(item ? item.clues.body : '')}"/>
+              <input id="f-body" class="block-input" value="${escapeHtml(item ? item.clues.body : '')}"/>
             </label>
             <label class="form-field">線索 2：想做的事
-              <input id="f-action" class="storybook-input" value="${escapeHtml(item ? item.clues.action : '')}"/>
+              <input id="f-action" class="block-input" value="${escapeHtml(item ? item.clues.action : '')}"/>
             </label>
           </div>
-          <label class="form-field">線索 3 - 情境 A
-            <input id="f-sc-a" class="storybook-input" value="${escapeHtml(sc[0] || '')}"/>
-          </label>
-          <label class="form-field">線索 3 - 情境 B
-            <input id="f-sc-b" class="storybook-input" value="${escapeHtml(sc[1] || '')}"/>
-          </label>
-          <label class="form-field">線索 3 - 情境 C
-            <input id="f-sc-c" class="storybook-input" value="${escapeHtml(sc[2] || '')}"/>
-          </label>
+          <label class="form-field">線索 3 - 情境 A<input id="f-sc-a" class="block-input" value="${escapeHtml(sc[0] || '')}"/></label>
+          <label class="form-field">線索 3 - 情境 B<input id="f-sc-b" class="block-input" value="${escapeHtml(sc[1] || '')}"/></label>
+          <label class="form-field">線索 3 - 情境 C<input id="f-sc-c" class="block-input" value="${escapeHtml(sc[2] || '')}"/></label>
         `;
       } else if (meta.type === 'orchard') {
         fieldsHtml = `
           <div class="form-grid-2">
-            <label class="form-field">活動標題
-              <input id="f-title" class="storybook-input" value="${escapeHtml(item ? item.title : '')}"/>
-            </label>
+            <label class="form-field">活動標題<input id="f-title" class="block-input" value="${escapeHtml(item ? item.title : '')}"/></label>
             <label class="form-field">對應身體部位與動畫
-              <select id="f-anim" class="storybook-select">
+              <select id="f-anim" class="block-select">
                 <option value="apple" ${item && item.animType === 'apple' ? 'selected' : ''}>摘蘋果（手臂背部）</option>
                 <option value="lemon" ${item && item.animType === 'lemon' ? 'selected' : ''}>擠檸檬（手掌前臂）</option>
                 <option value="turtle" ${item && item.animType === 'turtle' ? 'selected' : ''}>烏龜縮殼（肩膀脖子）</option>
@@ -2346,65 +2256,41 @@
               </select>
             </label>
           </div>
-          <label class="form-field">完整引導口白
-            <textarea id="f-text" rows="2" class="storybook-textarea">${escapeHtml(item ? item.text : '')}</textarea>
-          </label>
+          <label class="form-field">完整引導口白<textarea id="f-text" rows="2" class="block-textarea">${escapeHtml(item ? item.text : '')}</textarea></label>
           <div class="form-grid-2">
-            <label class="form-field">前 3 秒「用力」提示語
-              <input id="f-tense" class="storybook-input" value="${escapeHtml(item ? item.tenseCue : '')}"/>
-            </label>
-            <label class="form-field">後 5 秒「放鬆」提示語
-              <input id="f-relax" class="storybook-input" value="${escapeHtml(item ? item.relaxCue : '')}"/>
-            </label>
+            <label class="form-field">前 3 秒「用力」提示語<input id="f-tense" class="block-input" value="${escapeHtml(item ? item.tenseCue : '')}"/></label>
+            <label class="form-field">後 5 秒「放鬆」提示語<input id="f-relax" class="block-input" value="${escapeHtml(item ? item.relaxCue : '')}"/></label>
           </div>
         `;
       } else if (meta.type === 'chance' || meta.type === 'fate') {
         fieldsHtml = `
           <div class="form-grid-2">
-            <label class="form-field">卡片標題
-              <input id="f-title" class="storybook-input" value="${escapeHtml(item ? item.title : '')}"/>
-            </label>
-            <label class="form-field">內建計時器秒數（0 表示不需要）
-              <input id="f-timer" type="number" min="0" max="60" class="storybook-input" value="${item ? (item.timerSeconds || 0) : 0}"/>
-            </label>
+            <label class="form-field">卡片標題<input id="f-title" class="block-input" value="${escapeHtml(item ? item.title : '')}"/></label>
+            <label class="form-field">內建計時器秒數（0 表示不需要）<input id="f-timer" type="number" min="0" max="60" class="block-input" value="${item ? (item.timerSeconds || 0) : 0}"/></label>
           </div>
-          <label class="form-field">前半段情境（未翻牌前顯示）
-            <textarea id="f-setup" rows="2" class="storybook-textarea">${escapeHtml(item ? item.setup : '')}</textarea>
-          </label>
-          <label class="form-field">後半段大反轉（點擊翻牌後揭曉）
-            <textarea id="f-twist" rows="2" class="storybook-textarea">${escapeHtml(item ? item.twist : '')}</textarea>
-          </label>
+          <label class="form-field">前半段情境（未翻牌前顯示）<textarea id="f-setup" rows="2" class="block-textarea">${escapeHtml(item ? item.setup : '')}</textarea></label>
+          <label class="form-field">後半段大反轉（點擊翻牌後揭曉）<textarea id="f-twist" rows="2" class="block-textarea">${escapeHtml(item ? item.twist : '')}</textarea></label>
         `;
       } else if (meta.type === 'truefalse') {
         fieldsHtml = `
-          <label class="form-field">是非題題目
-            <textarea id="f-text" rows="2" class="storybook-textarea">${escapeHtml(item ? item.text : '')}</textarea>
-          </label>
+          <label class="form-field">是非題題目<textarea id="f-text" rows="2" class="block-textarea">${escapeHtml(item ? item.text : '')}</textarea></label>
           <div class="form-grid-2">
             <label class="form-field">正確答案
-              <select id="f-correct" class="storybook-select">
+              <select id="f-correct" class="block-select">
                 <option value="O" ${!item || item.correct === 'O' ? 'selected' : ''}>⭕ O（對）</option>
                 <option value="X" ${item && item.correct === 'X' ? 'selected' : ''}>❌ X（錯）</option>
               </select>
             </label>
-            <label class="form-field">暖心解說
-              <input id="f-explain" class="storybook-input" value="${escapeHtml(item ? item.explanation : '')}"/>
-            </label>
+            <label class="form-field">暖心解說<input id="f-explain" class="block-input" value="${escapeHtml(item ? item.explanation : '')}"/></label>
           </div>
         `;
       } else {
         const h = (item && item.hint) || ['', ''];
         fieldsHtml = `
-          <label class="form-field">題目內容
-            <textarea id="f-text" rows="2" class="storybook-textarea">${escapeHtml(item ? item.text : '')}</textarea>
-          </label>
+          <label class="form-field">題目內容<textarea id="f-text" rows="2" class="block-textarea">${escapeHtml(item ? item.text : '')}</textarea></label>
           <div class="form-grid-2">
-            <label class="form-field">求救 2 選 1 提示（選項 1）
-              <input id="f-h1" class="storybook-input" value="${escapeHtml(h[0] || '')}" placeholder="選填"/>
-            </label>
-            <label class="form-field">求救 2 選 1 提示（選項 2）
-              <input id="f-h2" class="storybook-input" value="${escapeHtml(h[1] || '')}" placeholder="選填"/>
-            </label>
+            <label class="form-field">求救 2 選 1 提示（選項 1）<input id="f-h1" class="block-input" value="${escapeHtml(h[0] || '')}" placeholder="選填"/></label>
+            <label class="form-field">求救 2 選 1 提示（選項 2）<input id="f-h2" class="block-input" value="${escapeHtml(h[1] || '')}" placeholder="選填"/></label>
           </div>
         `;
       }
@@ -2413,8 +2299,8 @@
         <strong>${item ? '✏️ 編輯題目' : '➕ 新增題目'}（${meta.name}）</strong>
         ${fieldsHtml}
         <div style="display:flex; gap:8px; justify-content:flex-end;">
-          <button type="button" class="btn-outline btn-sm" id="btn-f-cancel">取消</button>
-          <button type="button" class="btn-primary btn-sm" id="btn-f-save">💾 儲存題目</button>
+          <button type="button" class="btn-block-white btn-sm" id="btn-f-cancel">取消</button>
+          <button type="button" class="btn-block-gold btn-sm" id="btn-f-save">💾 儲存題目</button>
         </div>
       `;
 
@@ -2430,10 +2316,7 @@
       if (meta.type === 'detective') {
         const answer = document.getElementById('f-answer').value.trim();
         const opts = document.getElementById('f-options').value.split(/[,，/／]/).map(s => s.trim()).filter(Boolean);
-        if (!answer || opts.length < 2) {
-          UI.toast('請填寫謎底與至少 2 個情緒選項喔！');
-          return;
-        }
+        if (!answer || opts.length < 2) { UI.toast('請填寫謎底與至少 2 個情緒選項喔！'); return; }
         if (!opts.includes(answer)) opts[0] = answer;
         const scenarios = [
           document.getElementById('f-sc-a').value.trim(),
@@ -2441,9 +2324,7 @@
           document.getElementById('f-sc-c').value.trim()
         ].filter(Boolean);
         obj = {
-          id,
-          answer,
-          options: opts.slice(0, 3),
+          id, answer, options: opts.slice(0, 3),
           clues: {
             body: document.getElementById('f-body').value.trim() || '身體覺得怪怪的',
             action: document.getElementById('f-action').value.trim() || '想做出某個反應',
@@ -2455,10 +2336,7 @@
         const text = document.getElementById('f-text').value.trim();
         if (!title || !text) { UI.toast('請填寫標題與引導口白！'); return; }
         obj = {
-          id,
-          title,
-          bodyPart: '果園放鬆',
-          animType: document.getElementById('f-anim').value,
+          id, title, bodyPart: '果園放鬆', animType: document.getElementById('f-anim').value,
           text,
           tenseCue: document.getElementById('f-tense').value.trim() || '用力撐住 3 秒！',
           relaxCue: document.getElementById('f-relax').value.trim() || '呼～放輕鬆休息！'
@@ -2469,10 +2347,7 @@
         const twist = document.getElementById('f-twist').value.trim();
         if (!title || !setup || !twist) { UI.toast('請完整填寫標題、前半段與大反轉內容！'); return; }
         obj = {
-          id,
-          title,
-          setup,
-          twist,
+          id, title, setup, twist,
           timerSeconds: Number(document.getElementById('f-timer').value) || 0,
           effect: existing ? existing.effect : { type: 'stars', amount: 2 }
         };
@@ -2480,8 +2355,7 @@
         const text = document.getElementById('f-text').value.trim();
         if (!text) { UI.toast('請填寫題目內容！'); return; }
         obj = {
-          id,
-          text,
+          id, text,
           correct: document.getElementById('f-correct').value,
           explanation: document.getElementById('f-explain').value.trim() || '很棒的思考！'
         };
@@ -2491,8 +2365,7 @@
         const h1 = document.getElementById('f-h1').value.trim();
         const h2 = document.getElementById('f-h2').value.trim();
         obj = {
-          id,
-          text,
+          id, text,
           hint: (h1 || h2) ? [h1 || '說出你的第一個想法！', h2 || '也可以用動作示範給大家看喔！'] : undefined
         };
       }
@@ -2518,9 +2391,7 @@
   // =========================================================================
   // 十二、工具函式與全站事件綁定
   // =========================================================================
-  function wait(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
+  function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -2543,26 +2414,77 @@
     URL.revokeObjectURL(url);
   }
 
+  let zhuyinEnabled = true;
+
+  function applyZhuyinMode(enabled, savePref = false) {
+    zhuyinEnabled = Boolean(enabled);
+    document.body.classList.toggle('zhuyin-on', zhuyinEnabled);
+    const label = zhuyinEnabled ? 'ㄅ 注音開' : 'ㄅ 注音關';
+    ['btn-title-zhuyin', 'btn-setup-zhuyin'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.textContent = label;
+      btn.classList.toggle('btn-block-gold', zhuyinEnabled);
+      btn.classList.toggle('btn-block-white', !zhuyinEnabled);
+    });
+    const cornerBtn = document.getElementById('btn-zhuyin-toggle');
+    if (cornerBtn) {
+      cornerBtn.classList.toggle('active', zhuyinEnabled);
+      cornerBtn.title = zhuyinEnabled ? '注音字體：開啟中（點擊關閉）' : '注音字體：已關閉（點擊開啟）';
+    }
+    if (savePref) {
+      try { localStorage.setItem(STORAGE_KEYS.ZHUYIN, zhuyinEnabled ? '1' : '0'); } catch (e) {}
+    }
+  }
+
+  function toggleZhuyinMode() {
+    SFX.click();
+    applyZhuyinMode(!zhuyinEnabled, true);
+    UI.toast(zhuyinEnabled ? 'ㄅ 已開啟低年級注音字體！' : '已切換為一般圓體字！');
+  }
+
   function toggleSoundButtons() {
     SFX.enabled = !SFX.enabled;
-    document.getElementById('btn-setup-sound').textContent = SFX.enabled ? '🔊 音效開' : '🔇 音效關';
+    const label = SFX.enabled ? '🔊 音效開' : '🔇 音效關';
+    document.getElementById('btn-title-sound').textContent = label;
+    document.getElementById('btn-setup-sound').textContent = label;
     document.getElementById('btn-sound-toggle').textContent = SFX.enabled ? '🔊' : '🔇';
     if (SFX.enabled) SFX.click();
   }
 
+  function showScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+  }
+
   function bindEvents() {
-    // 音效開關
+    // 開場封面 → 開局設定
+    document.getElementById('btn-enter-island').addEventListener('click', () => {
+      SFX.correct();
+      showScreen('setup-screen');
+      SetupView.render();
+    });
+    document.getElementById('btn-back-title').addEventListener('click', () => {
+      SFX.click();
+      showScreen('title-screen');
+    });
+
+    // 音效與注音字體開關
+    document.getElementById('btn-title-zhuyin').addEventListener('click', toggleZhuyinMode);
+    document.getElementById('btn-setup-zhuyin').addEventListener('click', toggleZhuyinMode);
+    document.getElementById('btn-zhuyin-toggle').addEventListener('click', toggleZhuyinMode);
+    document.getElementById('btn-title-sound').addEventListener('click', toggleSoundButtons);
     document.getElementById('btn-setup-sound').addEventListener('click', toggleSoundButtons);
     document.getElementById('btn-sound-toggle').addEventListener('click', toggleSoundButtons);
 
-    // 開局畫面：新增班級
+    // 選角彈窗關閉
+    document.getElementById('btn-close-avatar').addEventListener('click', () => AvatarModal.close());
+
+    // 新增班級
     document.getElementById('btn-add-class').addEventListener('click', () => {
       const input = document.getElementById('new-class-input');
       const name = input.value.trim();
-      if (!name) {
-        UI.toast('請先輸入班級名稱喔（例如：103班）');
-        return;
-      }
+      if (!name) { UI.toast('請先輸入班級名稱喔（例如：103班）'); return; }
       if (State.saves[name]) {
         UI.toast(`「${name}」已經存在，已直接切換至該班級！`);
       } else {
@@ -2576,7 +2498,7 @@
       SetupView.render();
     });
 
-    // 匯出／匯入班級存檔 JSON
+    // 匯出／匯入班級存檔 JSON（支援舊存檔自動補預設方塊造型）
     document.getElementById('btn-export-saves').addEventListener('click', () => {
       downloadJson(`sel-monopoly-saves-${new Date().toISOString().slice(0, 10)}.json`, {
         version: 1,
@@ -2596,20 +2518,23 @@
       reader.onload = () => {
         try {
           const data = JSON.parse(reader.result);
-          const importedSaves = data.saves || data;
+          const importedSaves = data.saves || data.classes || data;
           if (!importedSaves || typeof importedSaves !== 'object') throw new Error('bad format');
+          let importedCount = 0;
           Object.keys(importedSaves).forEach(k => {
             if (importedSaves[k] && Array.isArray(importedSaves[k].teams)) {
-              State.saves[k] = importedSaves[k];
+              State.saves[k] = normalizeClassSave(importedSaves[k], k);
+              importedCount++;
             }
           });
+          if (importedCount === 0) throw new Error('empty');
           if (data.activeClassName && State.saves[data.activeClassName]) {
             State.activeClassName = data.activeClassName;
           }
           State.syncDraftFromActiveClass();
           State.saveAll();
           SetupView.render();
-          UI.toast('📥 班級存檔匯入成功！');
+          UI.toast(`📥 已匯入 ${importedCount} 筆班級存檔！舊存檔已自動配好方塊造型！`);
         } catch (err) {
           UI.toast('❌ 存檔格式不正確，請確認選擇的是本遊戲匯出的 JSON 檔喔！');
         }
@@ -2628,7 +2553,7 @@
       });
     });
 
-    // 共同守護目標投票選擇
+    // 守護目標投票
     document.querySelectorAll('[data-goal]').forEach(btn => {
       btn.addEventListener('click', () => {
         SFX.click();
@@ -2637,7 +2562,7 @@
       });
     });
 
-    // 小組人數
+    // 組數
     document.querySelectorAll('#team-count-selector .count-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         SFX.click();
@@ -2646,7 +2571,7 @@
       });
     });
 
-    // 目標星數 +/-
+    // 目標星數
     document.getElementById('btn-target-minus').addEventListener('click', () => {
       SFX.click();
       State.setupDraft.targetStars = Math.max(5, State.setupDraft.targetStars - 5);
@@ -2658,7 +2583,7 @@
       SetupView.renderModeAndGoal();
     });
 
-    // 繼續上次進度 / 開始新冒險
+    // 續玩 / 新冒險
     document.getElementById('btn-resume-game').addEventListener('click', () => SetupView.startGame(true));
     document.getElementById('btn-start-new').addEventListener('click', () => {
       const s = State.currentSave;
@@ -2670,7 +2595,7 @@
       SetupView.startGame(false);
     });
 
-    // 主棋盤擲骰與換下一組
+    // 擲骰子與換下一組
     document.getElementById('btn-roll-dice').addEventListener('click', () => BoardView.rollDice());
     document.getElementById('btn-next-turn').addEventListener('click', () => {
       if (State.isRolling) return;
@@ -2678,7 +2603,7 @@
       BoardView.nextTurn();
     });
 
-    // 老師角落工具列開關與功能
+    // 老師輔助工具列
     const drawer = document.getElementById('teacher-drawer');
     document.getElementById('btn-teacher-drawer').addEventListener('click', () => {
       SFX.click();
@@ -2727,17 +2652,15 @@
     document.getElementById('btn-back-setup').addEventListener('click', () => {
       SFX.click();
       drawer.classList.add('hidden');
-      document.getElementById('game-screen').classList.remove('active');
-      document.getElementById('setup-screen').classList.add('active');
+      showScreen('setup-screen');
       SetupView.render();
     });
 
-    // 題目卡控制項
+    // 題卡控制
     document.getElementById('btn-tts-read').addEventListener('click', (ev) => {
       if (!State.activeCard) return;
       TTS.speak(State.activeCard.ttsText, ev.currentTarget);
     });
-
     document.getElementById('btn-close-question').addEventListener('click', () => QuestionModal.close(true));
 
     document.querySelectorAll('.rate-btn').forEach(btn => {
@@ -2748,14 +2671,14 @@
       });
     });
 
-    // 求救愛心鈕
+    // 求救小幫手
     document.getElementById('btn-help-heart').addEventListener('click', () => HelpModal.open());
     document.getElementById('btn-close-help').addEventListener('click', () => HelpModal.close());
     document.getElementById('btn-help-ok').addEventListener('click', () => HelpModal.close());
     document.getElementById('btn-help-friend').addEventListener('click', () => HelpModal.pickFriend());
     document.getElementById('btn-help-hint').addEventListener('click', () => HelpModal.pickTwoChoiceHint());
 
-    // 老師題庫後台
+    // 題庫後台
     document.getElementById('btn-setup-admin').addEventListener('click', () => AdminModal.open());
     document.getElementById('btn-open-admin').addEventListener('click', () => AdminModal.open());
     document.getElementById('btn-drawer-admin').addEventListener('click', () => {
@@ -2834,7 +2757,7 @@
       UI.toast('🔄 已恢復內建預設題庫！');
     });
 
-    // 破關慶祝與下課收心儀式
+    // 破關慶祝與收心呼吸
     document.getElementById('btn-start-cooldown').addEventListener('click', () => VictoryModal.openCooldown());
     document.getElementById('btn-run-breath').addEventListener('click', () => VictoryModal.runBreathingRitual());
     document.getElementById('btn-cooldown-back').addEventListener('click', () => {
@@ -2849,16 +2772,18 @@
     });
     document.getElementById('btn-victory-home').addEventListener('click', () => {
       VictoryModal.close();
-      document.getElementById('game-screen').classList.remove('active');
-      document.getElementById('setup-screen').classList.add('active');
+      showScreen('setup-screen');
       SetupView.render();
     });
   }
 
-  // =========================================================================
-  // 啟動應用程式
-  // =========================================================================
   document.addEventListener('DOMContentLoaded', () => {
+    try {
+      const savedZ = localStorage.getItem(STORAGE_KEYS.ZHUYIN);
+      applyZhuyinMode(savedZ === null ? true : savedZ === '1', false);
+    } catch (e) {
+      applyZhuyinMode(true, false);
+    }
     State.loadAll();
     bindEvents();
     SetupView.render();
