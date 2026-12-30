@@ -174,9 +174,12 @@
       `;
     },
 
+    _gradSeq: 0,
+
     /** 共同守護目標 B：情緒小怪獸（stage 0..3） */
     emotionMonster(stage = 0) {
-      const fills = ['#D4CFC6', '#FBD6C6', 'url(#monsterRainbow)', 'url(#monsterRainbow)'];
+      const gradId = `monsterRainbow_${++this._gradSeq}`;
+      const fills = ['#D4CFC6', '#FBD6C6', `url(#${gradId})`, `url(#${gradId})`];
       const scale = stage === 0 ? 'scale(0.84, 0.78) translate(20, 36)' : stage === 1 ? 'scale(0.94) translate(7, 10)' : 'scale(1.04) translate(-4, -2)';
       const face = stage === 0
         ? `<circle cx="90" cy="118" r="5.5" fill="#4B3526"/>
@@ -211,7 +214,7 @@
       return `
         <svg viewBox="0 0 220 220" aria-label="情緒小怪獸">
           <defs>
-            <linearGradient id="monsterRainbow" x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#FCE397"/>
               <stop offset="35%" stop-color="#FAD0DC"/>
               <stop offset="70%" stop-color="#BBE6CE"/>
