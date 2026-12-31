@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小花老師的 SEL 情緒大富翁：方塊島大冒險</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,6 +22,7 @@
       <div class="title-top-bar">
         <span class="title-classroom-tag">🖐️ 國小低年級教室觸控大螢幕版</span>
         <div class="title-top-btns">
+          <button type="button" class="btn-block-white btn-sm" id="btn-title-howto" title="查看玩法說明">❓ 玩法說明</button>
           <button type="button" class="btn-block-gold btn-sm" id="btn-title-zhuyin" title="切換注音字體">ㄅ 注音開</button>
           <button type="button" class="btn-block-white btn-sm" id="btn-title-sound" title="切換音效">🔊 音效開</button>
         </div>
@@ -61,6 +62,7 @@
         </div>
         <div class="setup-top-actions">
           <button type="button" class="btn-block-white btn-sm" id="btn-back-title">🏝️ 回封面</button>
+          <button type="button" class="btn-block-white btn-sm" id="btn-setup-howto">❓ 玩法說明</button>
           <button type="button" class="btn-block-gold btn-sm" id="btn-setup-zhuyin" title="切換注音字體">ㄅ 注音開</button>
           <button type="button" class="btn-block-white btn-sm" id="btn-setup-sound" title="切換音效">🔊 音效開</button>
           <button type="button" class="btn-block-white btn-sm" id="btn-setup-admin">⚙️ 題庫後台</button>
@@ -176,6 +178,13 @@
        畫面二：24 格立體積木大螢幕主棋盤畫面（中央使用 island.png）
        ========================================================= -->
   <main id="game-screen" class="screen">
+    <!-- 手機直屏友善提示條（可關閉） -->
+    <div id="portrait-tip-banner" class="portrait-tip-banner" role="note">
+      <span>📱 建議將手機轉橫，或用平板／教室電腦大螢幕遊玩體驗最佳！（棋盤可左右滑動瀏覽）</span>
+      <button type="button" class="portrait-tip-close" id="btn-close-portrait-tip" aria-label="關閉提示">✕</button>
+    </div>
+
+    <div class="board-scroll-wrap" id="board-scroll-wrap">
     <div id="board-grid" class="board-grid">
       <!-- 24 個立體積木棋盤格由 app.js 動態定位於外圍 8x6 環狀格線 -->
 
@@ -205,10 +214,11 @@
 
           <!-- 角落低調老師工具鈕 -->
           <div class="teacher-corner">
-            <button type="button" class="icon-corner-btn zhuyin-corner-btn active" id="btn-zhuyin-toggle" title="切換注音字體開／關">ㄅ</button>
-            <button type="button" class="icon-corner-btn" id="btn-sound-toggle" title="切換音效">🔊</button>
-            <button type="button" class="icon-corner-btn" id="btn-teacher-drawer" title="老師輔助工具列">👩‍🏫</button>
-            <button type="button" class="icon-corner-btn" id="btn-open-admin" title="老師題庫管理後台">⚙️</button>
+            <button type="button" class="icon-corner-btn" id="btn-board-howto" title="玩法說明" aria-label="玩法說明">❓</button>
+            <button type="button" class="icon-corner-btn zhuyin-corner-btn active" id="btn-zhuyin-toggle" title="切換注音字體開／關" aria-label="切換注音字體">ㄅ</button>
+            <button type="button" class="icon-corner-btn" id="btn-sound-toggle" title="切換音效" aria-label="切換音效">🔊</button>
+            <button type="button" class="icon-corner-btn" id="btn-teacher-drawer" title="老師輔助工具列" aria-label="老師輔助工具列">👩‍🏫</button>
+            <button type="button" class="icon-corner-btn" id="btn-open-admin" title="老師題庫管理後台" aria-label="老師題庫管理後台">⚙️</button>
           </div>
         </header>
 
@@ -255,8 +265,13 @@
           <button type="button" class="btn-block-subtle btn-skip-turn" id="btn-next-turn" title="手動換下一組">
             ⏭️ 換組
           </button>
+
+          <button type="button" class="btn-block-subtle btn-quick-undo hidden" id="btn-quick-undo" title="復原上一次給星">
+            ↶ 復原給星
+          </button>
         </footer>
       </section>
+    </div>
     </div>
 
     <!-- 角落浮動：老師輔助工具列 -->
@@ -267,6 +282,9 @@
       </div>
       <div class="drawer-body">
         <div class="drawer-quick-grid">
+          <button type="button" class="drawer-action-btn action-undo" id="btn-undo-star" disabled>
+            ↶ 復原上一次給星（尚無紀錄）
+          </button>
           <button type="button" class="drawer-action-btn action-angel" id="btn-angel-star">
             👼 暖心小天使 +1 星
           </button>
@@ -351,15 +369,24 @@
           </div>
           <div class="rating-buttons" id="rating-buttons">
             <button type="button" class="rate-btn rate-1" data-stars="1">
-              <span class="rate-stars">⭐</span>
+              <span class="rate-stars" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="rate-star-svg"><polygon points="12,2 15,8.5 22,9.3 17,14 18.2,21 12,17.6 5.8,21 7,14 2,9.3 9,8.5"/></svg>
+              </span>
               <span class="rate-label">勇敢嘗試 (+1)</span>
             </button>
             <button type="button" class="rate-btn rate-2" data-stars="2">
-              <span class="rate-stars">⭐⭐</span>
+              <span class="rate-stars" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="rate-star-svg"><polygon points="12,2 15,8.5 22,9.3 17,14 18.2,21 12,17.6 5.8,21 7,14 2,9.3 9,8.5"/></svg>
+                <svg viewBox="0 0 24 24" class="rate-star-svg"><polygon points="12,2 15,8.5 22,9.3 17,14 18.2,21 12,17.6 5.8,21 7,14 2,9.3 9,8.5"/></svg>
+              </span>
               <span class="rate-label">說得很棒 (+2)</span>
             </button>
             <button type="button" class="rate-btn rate-3" data-stars="3">
-              <span class="rate-stars">⭐⭐⭐</span>
+              <span class="rate-stars" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="rate-star-svg"><polygon points="12,2 15,8.5 22,9.3 17,14 18.2,21 12,17.6 5.8,21 7,14 2,9.3 9,8.5"/></svg>
+                <svg viewBox="0 0 24 24" class="rate-star-svg"><polygon points="12,2 15,8.5 22,9.3 17,14 18.2,21 12,17.6 5.8,21 7,14 2,9.3 9,8.5"/></svg>
+                <svg viewBox="0 0 24 24" class="rate-star-svg"><polygon points="12,2 15,8.5 22,9.3 17,14 18.2,21 12,17.6 5.8,21 7,14 2,9.3 9,8.5"/></svg>
+              </span>
               <span class="rate-label">全班尖叫超讚 (+3)</span>
             </button>
           </div>
@@ -502,6 +529,51 @@
           <button type="button" class="btn-block-gold btn-lg" id="btn-run-breath">🌬️ 開始聞花香、吹泡泡</button>
           <button type="button" class="btn-block-white" id="btn-cooldown-back">返回慶祝畫面</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       彈窗五：❓ 玩法說明（方便老師與新朋友快速上手）
+       ========================================================= -->
+  <div id="howto-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+    <div class="modal-card howto-card">
+      <div class="modal-top-bar">
+        <h3 id="howto-title">❓ 方塊島玩法說明</h3>
+        <button type="button" class="btn-close-circle" id="btn-close-howto" aria-label="關閉玩法說明">✕</button>
+      </div>
+      <div class="howto-grid">
+        <div class="howto-item">
+          <div class="howto-ico">🌈</div>
+          <div>
+            <strong>1. 合作或對抗都能玩</strong>
+            <p>「全班合作」讓每組的星星一起灌溉中央夥伴；「班級對抗」各組集星，也能勾選「借光鼓勵」送好朋友 +1 星！</p>
+          </div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-ico">🌻</div>
+          <div>
+            <strong>2. 收集星星讓夥伴長大</strong>
+            <p>全班星星達到 25%、60%、100% 時，小花樹或情緒小怪獸會逐步進化，集滿即可進入破關慶祝與「聞花香、吹泡泡」收心儀式。</p>
+          </div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-ico">⭐</div>
+          <div>
+            <strong>3. 正向計分＋暖心求救站</strong>
+            <p>沒有淘汰與扣分壓力！每題可點「🔊 唸給我聽」，老師按 +1 / +2 / +3 給星；卡關時點右下角「💖 求救」就能找好朋友或偷看 2 選 1 提示。</p>
+          </div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-ico">👩‍🏫</div>
+          <div>
+            <strong>4. 老師小幫手與題庫後台</strong>
+            <p>棋盤右上角可切換「ㄅ 注音」、一鍵「↶ 復原給星」、手動移動棋子與提前結算；點「⚙️」可自訂 67 題內建題庫並匯出備份。</p>
+          </div>
+        </div>
+      </div>
+      <div class="help-footer">
+        <button type="button" class="btn-block-gold" id="btn-howto-ok">我知道了，開始冒險！</button>
       </div>
     </div>
   </div>

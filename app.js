@@ -12,7 +12,8 @@
     BANK: 'sel_monopoly_bank_v1',
     ENABLED: 'sel_monopoly_enabled_v1',
     ACTIVE_CLASS: 'sel_monopoly_active_class_v1',
-    ZHUYIN: 'sel_monopoly_zhuyin_v1'
+    ZHUYIN: 'sel_monopoly_zhuyin_v1',
+    SOUND: 'sel_monopoly_sound_v1'
   };
 
   const ALL_PLAYABLE_CATS = Object.keys(CATEGORY_META);
@@ -75,7 +76,7 @@
 
       return `
         <div class="mascot-sprite-wrap mascot-mood-${mood}">
-          <img src="assets/players/teacher_flower.png" alt="小花老師" class="mascot-sprite-img" draggable="false" />
+          <img src="assets/players/teacher_flower.png" alt="小花老師" class="mascot-sprite-img" loading="lazy" decoding="async" draggable="false" />
           ${moodBadge ? `<span class="mascot-mood-chip" aria-hidden="true">${moodBadge}</span>` : ''}
         </div>
       `;
@@ -85,14 +86,14 @@
     flowerTree(stage = 0) {
       const s = Math.max(0, Math.min(3, Number(stage) || 0));
       const labels = ['光禿小花樹', '發芽小花樹', '含苞小花樹', '盛開太陽花樹'];
-      return `<img src="assets/friends/tree_${s}.png" alt="${labels[s]}" draggable="false" />`;
+      return `<img src="assets/friends/tree_${s}.png" alt="${labels[s]}" loading="lazy" decoding="async" draggable="false" />`;
     },
 
     /** 共同守護目標 B：方塊情緒小怪獸（stage 0..3，腳底對齊） */
     emotionMonster(stage = 0) {
       const s = Math.max(0, Math.min(3, Number(stage) || 0));
       const labels = ['灰色小怪獸', '藍色翅膀小怪獸', '彩虹翅膀小怪獸', '皇冠彩虹小怪獸'];
-      return `<img src="assets/friends/monster_${s}.png" alt="${labels[s]}" draggable="false" />`;
+      return `<img src="assets/friends/monster_${s}.png" alt="${labels[s]}" loading="lazy" decoding="async" draggable="false" />`;
     },
 
     /** 玩家方塊角色頭像／棋子（支援舊存檔無 avatarId 時自動依組序指派） */
@@ -102,7 +103,7 @@
       const src = opts.full
         ? `assets/players/${avatarId}.png`
         : `assets/players/${avatarId}_head.png`;
-      return `<img src="${src}" alt="${escapeHtml(meta.name)}" draggable="false" />`;
+      return `<img src="${src}" alt="${escapeHtml(meta.name)}" loading="lazy" decoding="async" draggable="false" />`;
     },
 
     /** 棋盤各類別清晰圖示 */
@@ -326,10 +327,29 @@
   };
 
   // =========================================================================
-  // 三、Web Speech API（zh-TW 朗讀題目）
+  // 三、Web Speech API（zh-TW 朗讀題目：支援 voiceschanged 快取＋通用 Emoji 過濾）
   // =========================================================================
   const TTS = {
     speakingBtn: null,
+    cachedVoices: [],
+
+    init() {
+      if (!('speechSynthesis' in window)) return;
+      const loadVoices = () => {
+        const list = window.speechSynthesis.getVoices();
+        if (list && list.length > 0) this.cachedVoices = list;
+      };
+      loadVoices();
+      window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+    },
+
+    pickTwVoice() {
+      const voices = this.cachedVoices.length ? this.cachedVoices : window.speechSynthesis.getVoices();
+      return voices.find(v => v.lang && v.lang.toLowerCase().includes('zh-tw'))
+        || voices.find(v => v.lang && v.lang.toLowerCase().includes('zh-hant'))
+        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('zh'))
+        || null;
+    },
 
     stop() {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -349,15 +369,17 @@
         return;
       }
       this.stop();
-      const cleanText = String(text || '').replace(/[✨🎉😱🫛🐛🦖💌🤫⚡🌠👏🔍]/g, '');
+      // 通用過濾所有 Unicode Emoji 與變體選擇元，避免朗讀出符號名稱
+      const cleanText = String(text || '')
+        .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
       const utter = new SpeechSynthesisUtterance(cleanText);
       utter.lang = 'zh-TW';
       utter.rate = 0.92;
       utter.pitch = 1.08;
 
-      const voices = window.speechSynthesis.getVoices();
-      const twVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('zh-tw'))
-        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('zh'));
+      const twVoice = this.pickTwVoice();
       if (twVoice) utter.voice = twVoice;
 
       if (btnEl) {
@@ -806,7 +828,7 @@
                   ${takenBy ? 'disabled' : ''}>
             ${takenBy ? `<span class="avatar-taken-tag">${escapeHtml(takenBy)}使用中</span>` : ''}
             ${isSelected ? `<span class="avatar-current-tag">目前造型</span>` : ''}
-            <img src="assets/players/${av.id}.png" alt="${escapeHtml(av.name)}" draggable="false" />
+            <img src="assets/players/${av.id}.png" alt="${escapeHtml(av.name)}" loading="lazy" decoding="async" draggable="false" />
             <span class="avatar-option-name">${escapeHtml(av.name)}</span>
           </button>
         `;
@@ -1017,7 +1039,9 @@
       document.getElementById('title-screen').classList.remove('active');
       document.getElementById('setup-screen').classList.remove('active');
       document.getElementById('game-screen').classList.add('active');
+      BoardView.clearUndoStar();
       BoardView.renderAll();
+      BoardView.centerScrollIfNarrow();
       BoardView.setMascot('happy', `歡迎登上【${s.className}】的方塊島！輪到「${s.teams[s.currentTeamIndex].name}」擲骰子囉！`);
     }
   };
@@ -1026,6 +1050,68 @@
   // 七、24 格立體積木主棋盤與核心流程
   // =========================================================================
   const BoardView = {
+    lastStarAward: null,
+
+    centerScrollIfNarrow() {
+      const wrap = document.getElementById('board-scroll-wrap');
+      if (!wrap) return;
+      requestAnimationFrame(() => {
+        if (wrap.scrollWidth > wrap.clientWidth) {
+          wrap.scrollLeft = Math.round((wrap.scrollWidth - wrap.clientWidth) / 2);
+        }
+      });
+    },
+
+    clearUndoStar() {
+      this.lastStarAward = null;
+      this.updateUndoButtons();
+    },
+
+    updateUndoButtons() {
+      const drawerBtn = document.getElementById('btn-undo-star');
+      const quickBtn = document.getElementById('btn-quick-undo');
+      if (this.lastStarAward) {
+        if (drawerBtn) {
+          drawerBtn.disabled = false;
+          drawerBtn.textContent = `↶ 復原給星（${this.lastStarAward.label}）`;
+        }
+        if (quickBtn) {
+          quickBtn.classList.remove('hidden');
+          quickBtn.title = `復原：${this.lastStarAward.label}`;
+        }
+      } else {
+        if (drawerBtn) {
+          drawerBtn.disabled = true;
+          drawerBtn.textContent = '↶ 復原上一次給星（尚無紀錄）';
+        }
+        if (quickBtn) quickBtn.classList.add('hidden');
+      }
+    },
+
+    undoLastStarAward() {
+      const snap = this.lastStarAward;
+      if (!snap) return;
+      const s = State.currentSave;
+      if (!s || s.className !== snap.className) {
+        this.clearUndoStar();
+        return;
+      }
+      SFX.click();
+      s.totalStars = snap.prevTotalStars;
+      s.victoryShown = snap.prevVictoryShown;
+      s.currentTeamIndex = snap.prevTeamIndex;
+      s.teams.forEach((t, i) => {
+        if (typeof snap.prevTeamsStars[i] === 'number') t.stars = snap.prevTeamsStars[i];
+      });
+      State.saveAll();
+      this.clearUndoStar();
+      this.renderHud();
+      this.renderPawns();
+      this.renderTeacherDrawerControls();
+      this.setMascot('happy', `已復原「${snap.label}」，現在輪到「${s.teams[s.currentTeamIndex].name}」喔！`);
+      UI.toast(`↶ 已復原上一次給星（${snap.label}）！`);
+    },
+
     renderAll() {
       State.rebuildBoardLayout();
       this.renderBoardTiles();
@@ -1087,10 +1173,12 @@
 
       for (let i = 0; i < 24; i++) {
         const dock = document.getElementById(`tile-pawns-${i}`);
+        const tileEl = document.getElementById(`board-tile-${i}`);
         if (!dock) continue;
         dock.innerHTML = '';
         dock.classList.remove('multi-2', 'multi-many');
         const group = byTile[i];
+        if (tileEl) tileEl.classList.toggle('has-pawns', group.length > 0);
         if (group.length === 2) dock.classList.add('multi-2');
         else if (group.length >= 3) dock.classList.add('multi-many');
 
@@ -1276,6 +1364,16 @@
       return new Promise((resolve) => {
         const s = State.currentSave;
         const prevStage = UI.goalStage(s.totalStars, s.targetStars);
+        const snap = {
+          className: s.className,
+          prevTotalStars: s.totalStars,
+          prevTeamsStars: s.teams.map(t => t.stars),
+          prevVictoryShown: s.victoryShown,
+          prevTeamIndex: s.currentTeamIndex,
+          label: `${(s.teams[teamIdx] && s.teams[teamIdx].name) || '全班'} +${amount}⭐`
+            + (borrowTeamIdx !== null && s.teams[borrowTeamIdx] && borrowTeamIdx !== teamIdx
+              ? `、${s.teams[borrowTeamIdx].name} +1⭐` : '')
+        };
 
         UI.launchFlyingStars(amount, originX, originY, () => {
           s.totalStars += amount;
@@ -1287,10 +1385,12 @@
             UI.toast(`💖 借光成功！「${s.teams[borrowTeamIdx].name}」也獲得 +1 顆鼓勵星！`);
           }
 
+          this.lastStarAward = snap;
           State.saveAll();
           const newStage = UI.goalStage(s.totalStars, s.targetStars);
           this.renderHud();
           this.renderTeacherDrawerControls();
+          this.updateUndoButtons();
 
           if (newStage > prevStage) {
             SFX.levelUp();
@@ -2443,14 +2543,37 @@
     UI.toast(zhuyinEnabled ? 'ㄅ 已開啟低年級注音字體！' : '已切換為一般圓體字！');
   }
 
-  function toggleSoundButtons() {
-    SFX.enabled = !SFX.enabled;
+  function applySoundMode(enabled, savePref = false) {
+    SFX.enabled = Boolean(enabled);
     const label = SFX.enabled ? '🔊 音效開' : '🔇 音效關';
-    document.getElementById('btn-title-sound').textContent = label;
-    document.getElementById('btn-setup-sound').textContent = label;
-    document.getElementById('btn-sound-toggle').textContent = SFX.enabled ? '🔊' : '🔇';
-    if (SFX.enabled) SFX.click();
+    const tBtn = document.getElementById('btn-title-sound');
+    const sBtn = document.getElementById('btn-setup-sound');
+    const bBtn = document.getElementById('btn-sound-toggle');
+    if (tBtn) tBtn.textContent = label;
+    if (sBtn) sBtn.textContent = label;
+    if (bBtn) bBtn.textContent = SFX.enabled ? '🔊' : '🔇';
+    if (savePref) {
+      try { localStorage.setItem(STORAGE_KEYS.SOUND, SFX.enabled ? '1' : '0'); } catch (e) {}
+    }
   }
+
+  function toggleSoundButtons() {
+    applySoundMode(!SFX.enabled, true);
+    if (SFX.enabled) SFX.click();
+    UI.toast(SFX.enabled ? '🔊 音效已開啟' : '🔇 音效已靜音（下次重開會記住）');
+  }
+
+  const HowtoModal = {
+    open() {
+      SFX.click();
+      document.getElementById('howto-modal').classList.remove('hidden');
+      syncModalBodyClass();
+    },
+    close() {
+      document.getElementById('howto-modal').classList.add('hidden');
+      syncModalBodyClass();
+    }
+  };
 
   function showScreen(screenId) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -2467,6 +2590,18 @@
     document.getElementById('btn-back-title').addEventListener('click', () => {
       SFX.click();
       showScreen('title-screen');
+    });
+
+    // 玩法說明彈窗
+    document.getElementById('btn-title-howto').addEventListener('click', () => HowtoModal.open());
+    document.getElementById('btn-setup-howto').addEventListener('click', () => HowtoModal.open());
+    document.getElementById('btn-board-howto').addEventListener('click', () => HowtoModal.open());
+    document.getElementById('btn-close-howto').addEventListener('click', () => HowtoModal.close());
+    document.getElementById('btn-howto-ok').addEventListener('click', () => HowtoModal.close());
+
+    // 手機直屏提示條關閉
+    document.getElementById('btn-close-portrait-tip').addEventListener('click', () => {
+      document.getElementById('portrait-tip-banner').classList.add('dismissed');
     });
 
     // 音效與注音字體開關
@@ -2595,12 +2730,17 @@
       SetupView.startGame(false);
     });
 
-    // 擲骰子與換下一組
+    // 擲骰子、換下一組與快速復原給星
     document.getElementById('btn-roll-dice').addEventListener('click', () => BoardView.rollDice());
     document.getElementById('btn-next-turn').addEventListener('click', () => {
       if (State.isRolling) return;
       SFX.click();
       BoardView.nextTurn();
+    });
+    document.getElementById('btn-quick-undo').addEventListener('click', () => BoardView.undoLastStarAward());
+    document.getElementById('btn-undo-star').addEventListener('click', () => {
+      drawer.classList.add('hidden');
+      BoardView.undoLastStarAward();
     });
 
     // 老師輔助工具列
@@ -2651,6 +2791,9 @@
 
     document.getElementById('btn-back-setup').addEventListener('click', () => {
       SFX.click();
+      if (!confirm('確定要回到開局設定畫面嗎？\n（目前的班級星星與棋子位置都已自動存檔，隨時可以續玩！）')) {
+        return;
+      }
       drawer.classList.add('hidden');
       showScreen('setup-screen');
       SetupView.render();
@@ -2778,11 +2921,15 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    TTS.init();
     try {
       const savedZ = localStorage.getItem(STORAGE_KEYS.ZHUYIN);
       applyZhuyinMode(savedZ === null ? true : savedZ === '1', false);
+      const savedS = localStorage.getItem(STORAGE_KEYS.SOUND);
+      applySoundMode(savedS === null ? true : savedS === '1', false);
     } catch (e) {
       applyZhuyinMode(true, false);
+      applySoundMode(true, false);
     }
     State.loadAll();
     bindEvents();

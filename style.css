@@ -5,7 +5,7 @@
 
 @font-face {
   font-family: "BpmfZihiKaiStd";
-  src: url("assets/fonts/BpmfZihiKaiStd-Regular.ttf") format("truetype");
+  src: url("assets/fonts/BpmfZihiKaiStd-Regular.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -272,7 +272,7 @@ body.modal-open .goal-aura {
   width: 100%;
   height: 100%;
   background-color: #2CA3F2;
-  background-image: url("assets/title.png");
+  background-image: url("assets/title.webp");
   background-size: cover;
   background-position: 68% center;
   background-repeat: no-repeat;
@@ -512,8 +512,8 @@ body.modal-open .goal-aura {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding: 10px 46px 10px 12px;
   background: var(--surface-soft);
   border: 3px solid var(--navy);
   border-radius: var(--radius-md);
@@ -526,31 +526,35 @@ body.modal-open .goal-aura {
   border-color: var(--orange);
   box-shadow: 0 4px 0 var(--gold-dark);
 }
-.class-slot-name { font-size: 1.05rem; font-weight: 900; }
-.class-slot-meta { font-size: 0.8rem; color: var(--navy-soft); font-weight: 800; }
+.class-slot-name { font-size: 1.08rem; font-weight: 900; }
+.class-slot-meta { font-size: 0.94rem; color: var(--navy-soft); font-weight: 800; line-height: 1.35; }
 
 .slot-del-btn {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 22px;
-  height: 22px;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: #FFFFFF;
-  border: 2px solid var(--navy);
-  font-size: 0.72rem;
+  border: 2.5px solid var(--navy);
+  font-size: 0.95rem;
   font-weight: 900;
   display: flex;
   align-items: center;
   justify-content: center;
 }
+.slot-del-btn:active:not(:disabled) { transform: translateY(calc(-50% + 2px)); }
 .slot-del-btn:hover { background: #FFD6D6; }
 
 .add-class-row {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
-.add-class-row .block-input { flex: 1; }
+.add-class-row .block-input { flex: 1; min-width: 170px; }
+.add-class-row button { white-space: nowrap; }
 
 .resume-box {
   margin-top: 9px;
@@ -572,12 +576,13 @@ body.modal-open .goal-aura {
 .team-count-selector { display: flex; gap: 5px; }
 
 .count-btn {
-  padding: 5px 11px;
+  min-height: 40px;
+  padding: 6px 13px;
   border: 2.5px solid var(--navy);
   border-radius: var(--radius-pill);
   background: var(--surface-soft);
   font-weight: 900;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
 }
 .count-btn.active {
   background: var(--sky);
@@ -585,10 +590,11 @@ body.modal-open .goal-aura {
 }
 
 .avatar-tip-note {
-  margin: 0 0 7px;
-  font-size: 0.84rem;
+  margin: 0 0 8px;
+  font-size: 0.95rem;
   font-weight: 800;
   color: var(--navy-soft);
+  line-height: 1.45;
 }
 
 .team-names-grid {
@@ -633,15 +639,16 @@ body.modal-open .goal-aura {
 }
 .avatar-edit-badge {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
+  right: -8px;
+  bottom: -8px;
   background: var(--gold);
-  border: 2px solid var(--navy);
+  border: 2.5px solid var(--navy);
   border-radius: var(--radius-pill);
-  font-size: 0.65rem;
+  font-size: 0.82rem;
   font-weight: 900;
-  padding: 1px 5px;
-  line-height: 1.1;
+  padding: 2px 7px;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 
 .team-field-inputs {
@@ -655,12 +662,12 @@ body.modal-open .goal-aura {
   width: 100%;
   border: none;
   background: transparent;
-  font-size: 1rem;
+  font-size: 1.04rem;
   font-weight: 900;
   outline: none;
 }
 .team-avatar-label {
-  font-size: 0.76rem;
+  font-size: 0.88rem;
   font-weight: 800;
   color: var(--navy-soft);
 }
@@ -693,20 +700,21 @@ body.modal-open .goal-aura {
 
 .rec-tag {
   position: absolute;
-  top: -10px;
+  top: -12px;
   right: 10px;
-  background: var(--orange);
+  background: #C93818;
   color: #FFFFFF;
   border: 2.5px solid var(--navy);
   border-radius: var(--radius-pill);
-  padding: 1px 9px;
-  font-size: 0.78rem;
+  padding: 2px 11px;
+  font-size: 0.86rem;
   font-weight: 900;
+  box-shadow: 0 2px 0 var(--navy);
 }
 
 .choice-emoji { font-size: 1.7rem; line-height: 1; }
-.choice-title { font-size: 1.1rem; font-weight: 900; }
-.choice-desc { font-size: 0.84rem; font-weight: 700; color: var(--navy-soft); line-height: 1.32; }
+.choice-title { font-size: 1.14rem; font-weight: 900; }
+.choice-desc { font-size: 0.95rem; font-weight: 800; color: var(--navy-soft); line-height: 1.42; }
 
 .goal-preview-svg {
   width: 78px;
@@ -745,16 +753,19 @@ body.modal-open .goal-aura {
   font-weight: 700;
 }
 
-.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
 .stepper-btn {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: #FFFFFF;
   border: 3px solid var(--navy);
-  font-size: 1.25rem;
+  font-size: 1.35rem;
   font-weight: 900;
   box-shadow: 0 3px 0 #95B8D8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .stepper-btn:hover { background: var(--gold); }
 .stepper-val {
@@ -864,7 +875,47 @@ body.modal-open .goal-aura {
   padding: 9px;
   overflow: hidden;
   position: relative;
+  flex-direction: column;
   background: linear-gradient(180deg, #2FA3F0 0%, #44B8F7 48%, #2195D9 100%);
+}
+
+/* 手機直屏友善提示條（桌機隱藏，手機直屏顯示且可關閉） */
+.portrait-tip-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--gold-light);
+  border: 3px solid var(--navy);
+  border-radius: 14px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+  font-weight: 900;
+  line-height: 1.4;
+  color: var(--navy);
+  box-shadow: 0 4px 0 rgba(22, 50, 84, 0.25);
+  flex-shrink: 0;
+}
+.portrait-tip-close {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2.5px solid var(--navy);
+  font-size: 0.95rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board-scroll-wrap {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .board-grid {
@@ -907,54 +958,64 @@ body.modal-open .goal-aura {
 
 .tile-num {
   position: absolute;
-  top: 2px;
+  top: 3px;
   left: 5px;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.9);
   border: 1.5px solid rgba(22, 50, 84, 0.45);
   border-radius: 7px;
   padding: 0 5px;
-  font-size: clamp(0.6rem, 0.78vw, 0.76rem);
+  font-size: clamp(13px, 0.9vw, 14px);
   font-weight: 900;
   color: var(--navy);
-  line-height: 1.3;
+  line-height: 1.28;
   z-index: 2;
 }
 
 .tile-icon {
-  width: clamp(28px, 3.2vw, 44px);
-  height: clamp(28px, 3.2vw, 44px);
+  width: clamp(28px, 3vw, 42px);
+  height: clamp(28px, 3vw, 42px);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.2s ease;
+}
+
+/* 格子內有棋子時，圖示微向左移避免被右上角棋子遮擋 */
+.board-tile.has-pawns .tile-icon {
+  transform: translateX(-28%) scale(0.86);
 }
 
 .tile-label {
-  font-size: clamp(0.74rem, 1.05vw, 1.04rem);
+  font-size: clamp(16px, 1.22vw, 18px);
   font-weight: 900;
   text-align: center;
-  line-height: 1.1;
-  margin-top: 1px;
+  line-height: 1.18;
+  margin-top: 2px;
   color: var(--navy);
-  white-space: nowrap;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   position: relative;
   z-index: 2;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .tile-sub {
-  font-size: clamp(0.6rem, 0.75vw, 0.74rem);
+  font-size: clamp(13px, 0.9vw, 14px);
   font-weight: 900;
-  color: #7D4300;
+  color: #6B3800;
   position: relative;
   z-index: 2;
+  line-height: 1.15;
 }
 
-/* 棋子停靠區：1 位時醒目站立於右上角，2~4 位同格時自動 2x2 整齊排開，不遮格名與其他棋子 */
+/* 棋子停靠區：右上角緊湊對齊，2~4 組同格時不擋圖示與格名、不凸出格子邊界 */
 .tile-pawns {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 4px;
+  right: 4px;
   pointer-events: none;
   display: flex;
   align-items: center;
@@ -980,31 +1041,38 @@ body.modal-open .goal-aura {
 
 .board-pawn {
   position: relative;
-  width: clamp(32px, 3.1vw, 44px);
-  height: clamp(32px, 3.1vw, 44px);
-  border-radius: 11px;
+  width: clamp(28px, 2.6vw, 38px);
+  height: clamp(28px, 2.6vw, 38px);
+  border-radius: 10px;
   border: 2.5px solid var(--navy);
   background: var(--pawn-bg, #FFFFFF);
   padding: 1px;
-  box-shadow: 0 3px 0 var(--pawn-color, var(--navy)), 0 4px 6px rgba(22, 50, 84, 0.35);
+  box-shadow: 0 2.5px 0 var(--pawn-color, var(--navy)), 0 3px 5px rgba(22, 50, 84, 0.32);
   display: flex;
   align-items: center;
   justify-content: center;
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* 3~4 人同格時精緻縮放為 2x2，確保四組頭像全部清楚不遮格名 */
-.tile-pawns.multi-many .board-pawn {
-  width: clamp(22px, 2.05vw, 30px);
-  height: clamp(22px, 2.05vw, 30px);
+.tile-pawns.multi-2 .board-pawn {
+  width: clamp(24px, 2.15vw, 31px);
+  height: clamp(24px, 2.15vw, 31px);
   border-radius: 8px;
+}
+
+/* 3~4 人同格時精緻縮放為 2x2，確保四組頭像全部在格內且不遮圖示與格名 */
+.tile-pawns.multi-many .board-pawn {
+  width: clamp(20px, 1.8vw, 26px);
+  height: clamp(20px, 1.8vw, 26px);
+  border-radius: 7px;
   border-width: 2px;
 }
 
-.tile-pawns.multi-many .board-pawn .pawn-turn-arrow {
-  top: -11px;
+.tile-pawns.multi-many .board-pawn .pawn-turn-arrow,
+.tile-pawns.multi-2 .board-pawn .pawn-turn-arrow {
+  top: -7px;
   font-size: 0.56rem;
-  padding: 0 4px;
+  padding: 0 3px;
 }
 
 .board-pawn img {
@@ -1014,27 +1082,27 @@ body.modal-open .goal-aura {
 }
 
 .board-pawn.is-current {
-  border-color: #FF8C00;
-  box-shadow: 0 0 0 3px #FFE353, 0 4px 0 var(--navy);
+  border-color: #C93818;
+  box-shadow: 0 0 0 3px #FFE353, 0 3px 0 var(--navy);
   animation: pawnHopIdle 1.05s ease-in-out infinite;
   z-index: 26;
 }
 
 .board-pawn .pawn-turn-arrow {
   position: absolute;
-  top: -15px;
+  top: -10px;
   left: 50%;
   transform: translateX(-50%);
-  background: #FF6B2B;
+  background: #C93818;
   color: #FFFFFF;
   border: 2px solid var(--navy);
   border-radius: 999px;
-  padding: 0 5px;
+  padding: 0 4px;
   font-size: 0.62rem;
   font-weight: 900;
-  line-height: 1.2;
+  line-height: 1.15;
   white-space: nowrap;
-  box-shadow: 0 2px 0 var(--navy);
+  box-shadow: 0 1.5px 0 var(--navy);
 }
 
 .board-pawn.hopping {
@@ -1059,7 +1127,7 @@ body.modal-open .goal-aura {
   grid-column: 2 / 8;
   grid-row: 2 / 6;
   background-color: #4CB9FA;
-  background-image: url("assets/island.png");
+  background-image: url("assets/island.webp");
   background-size: cover;
   background-position: center 88%;
   background-repeat: no-repeat;
@@ -1154,10 +1222,11 @@ body.modal-open .goal-aura {
 .stage-name-pill {
   background: var(--grass-light);
   border: 2px solid var(--grass-dark);
-  color: #1D5E0D;
+  color: #1A520B;
   border-radius: var(--radius-pill);
-  padding: 1px 9px;
-  font-size: clamp(0.68rem, 0.85vw, 0.84rem);
+  padding: 2px 11px;
+  font-size: clamp(14px, 0.98vw, 15px);
+  font-weight: 900;
   white-space: nowrap;
 }
 
@@ -1181,15 +1250,18 @@ body.modal-open .goal-aura {
   display: flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
 }
 
 .icon-corner-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
   background: #FFFFFF;
   border: 2.5px solid var(--navy);
-  font-size: 1.08rem;
+  font-size: 1.2rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1198,7 +1270,7 @@ body.modal-open .goal-aura {
 .icon-corner-btn:hover { background: var(--gold-light); }
 .zhuyin-corner-btn {
   font-weight: 900;
-  font-size: 1.02rem;
+  font-size: 1.15rem;
 }
 .zhuyin-corner-btn.active {
   background: var(--gold);
@@ -1213,7 +1285,7 @@ body.modal-open .goal-aura {
   grid-template-columns: 1fr 1.12fr;
   align-items: end;
   gap: 10px;
-  padding: 2px 10px 0;
+  padding: 6px 10px 0;
   overflow: visible;
 }
 
@@ -1222,23 +1294,24 @@ body.modal-open .goal-aura {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 6px;
   height: 100%;
   min-height: 0;
 }
 
 .speech-bubble {
   position: relative;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.96);
   border: 3px solid var(--navy);
-  border-radius: 16px;
-  padding: 6px 12px;
-  font-size: clamp(0.76rem, 0.98vw, 1.02rem);
+  border-radius: 18px;
+  padding: 6px 14px;
+  font-size: clamp(16px, 1.22vw, 18px);
   font-weight: 900;
-  line-height: 1.3;
+  line-height: 1.55;
   text-align: center;
   box-shadow: 0 4px 0 rgba(22, 50, 84, 0.22);
   max-width: 100%;
+  z-index: 3;
 }
 
 .speech-bubble::after {
@@ -1378,14 +1451,15 @@ body.modal-open .goal-aura {
 .goal-caption {
   position: relative;
   z-index: 2;
-  background: rgba(255, 255, 255, 0.93);
+  background: rgba(255, 255, 255, 0.96);
   border: 2.5px solid var(--navy);
   border-radius: var(--radius-pill);
-  padding: 2px 13px;
-  font-size: clamp(0.74rem, 0.95vw, 0.92rem);
+  padding: 3px 14px;
+  font-size: clamp(16px, 1.18vw, 18px);
+  line-height: 1.5;
   font-weight: 900;
   color: var(--navy);
-  white-space: nowrap;
+  text-align: center;
   box-shadow: 0 3px 0 rgba(22, 50, 84, 0.22);
 }
 
@@ -1404,11 +1478,11 @@ body.modal-open .goal-aura {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 11px 4px 6px;
+  padding: 4px 12px 4px 6px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   border: 3px solid var(--navy);
-  font-size: clamp(0.8rem, 1.02vw, 0.98rem);
+  font-size: clamp(16px, 1.12vw, 17px);
   font-weight: 900;
   box-shadow: 0 3px 0 rgba(22, 50, 84, 0.28);
   transition: transform 0.2s ease, background-color 0.2s ease;
@@ -1416,21 +1490,22 @@ body.modal-open .goal-aura {
 
 .team-hud-chip.active-team {
   background: var(--gold-light);
-  border-color: #FF7A2F;
-  transform: translateY(-2px) scale(1.06);
+  border-color: #C93818;
+  transform: translateY(-2px) scale(1.05);
   box-shadow: 0 0 0 3px #FFE353, 0 5px 0 var(--navy);
 }
 
 .team-hud-chip.skipped-team { opacity: 0.65; }
 
 .team-turn-pill-tag {
-  background: #FF6B2B;
+  background: #C93818;
   color: #FFFFFF;
   border: 2px solid var(--navy);
   border-radius: var(--radius-pill);
-  padding: 0 7px;
-  font-size: 0.72rem;
+  padding: 1px 9px;
+  font-size: 14px;
   font-weight: 900;
+  line-height: 1.25;
 }
 
 .team-chip-ico {
@@ -1533,10 +1608,17 @@ body.modal-open .goal-aura {
 .dice-cube.rolling { animation: diceSpin 0.14s linear infinite; }
 .dice-svg { width: 100%; height: 100%; }
 
-.btn-skip-turn {
+.btn-skip-turn,
+.btn-quick-undo {
   min-height: 44px;
-  font-size: clamp(0.82rem, 0.96vw, 0.96rem);
+  font-size: clamp(14px, 1vw, 16px);
   white-space: nowrap;
+}
+
+.btn-quick-undo {
+  background: #FFF1E6;
+  border-color: #C93818;
+  color: #9E260C;
 }
 
 /* ==========================================================================
@@ -1590,6 +1672,7 @@ body.modal-open .goal-aura {
   font-size: 1.02rem;
   font-weight: 900;
 }
+.action-undo { background: #FFF1E6; color: #8A240C; box-shadow: 0 4px 0 #D98B6C; }
 .action-angel { background: var(--gold); box-shadow: 0 4px 0 var(--gold-dark); }
 .action-finish { background: var(--grass-light); box-shadow: 0 4px 0 var(--grass-dark); }
 
@@ -1624,8 +1707,9 @@ body.modal-open .goal-aura {
 }
 .mini-round-btn:hover { background: var(--gold); }
 
-.drawer-move-row { display: flex; gap: 6px; align-items: center; }
-.drawer-move-row .block-select { flex: 1; padding: 6px 8px; font-size: 0.9rem; }
+.drawer-move-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.drawer-move-row .block-select { flex: 1; min-width: 150px; padding: 6px 8px; font-size: 0.9rem; }
+.drawer-move-row button { white-space: nowrap; }
 
 .drawer-footer-links { display: flex; gap: 8px; justify-content: space-between; }
 .drawer-footer-links button { flex: 1; }
@@ -1704,6 +1788,8 @@ body.modal-open .goal-aura {
   padding: 9px 20px;
   font-size: clamp(1.05rem, 1.5vw, 1.32rem);
   font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 4px 0 var(--sky-dark);
   text-shadow: 0 1px 0 rgba(22, 50, 84, 0.4);
 }
@@ -2079,22 +2165,41 @@ body.modal-open .goal-aura {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 9px 8px;
+  gap: 4px;
+  padding: 10px 8px;
   border: 3.5px solid var(--navy);
   border-radius: 18px;
   font-weight: 900;
+  color: var(--navy);
 }
-.rate-1 { background: #FFF5CC; box-shadow: 0 5px 0 #C4A237; }
-.rate-2 { background: #FFE27A; box-shadow: 0 5px 0 #CC8B08; }
-.rate-3 { background: #FFC82C; box-shadow: 0 5px 0 #B86500; }
+.rate-1 { background: #FFF8DD; box-shadow: 0 5px 0 #C4A237; }
+.rate-2 { background: #FFE382; box-shadow: 0 5px 0 #BD7D00; }
+.rate-3 { background: #FFAB38; box-shadow: 0 5px 0 #A84C00; }
 .rate-btn:hover { transform: translateY(-2px); }
 .rate-btn.recommended-rate {
-  outline: 4px solid var(--orange);
+  outline: 4px solid #C93818;
   animation: pulseGlow 1.1s ease-in-out infinite;
 }
-.rate-stars { font-size: clamp(0.98rem, 1.35vw, 1.25rem); line-height: 1.1; }
-.rate-label { font-size: clamp(0.84rem, 1.1vw, 1.04rem); }
+.rate-stars {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1;
+}
+.rate-star-svg {
+  width: 24px;
+  height: 24px;
+  fill: #FFE14D;
+  stroke: #163254;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 0 rgba(22, 50, 84, 0.4));
+}
+.rate-3 .rate-star-svg {
+  fill: #FFF7A8;
+}
+.rate-label { font-size: clamp(16px, 1.2vw, 18px); line-height: 1.25; }
 
 .btn-help-heart {
   display: flex;
@@ -2519,14 +2624,60 @@ body.modal-open .goal-aura {
 }
 
 /* ==========================================================================
-   RWD 響應式微調（16:9 觸控大螢幕 ＋ 4:3 平板橫式 1024×768）
+   彈窗五：❓ 玩法說明
+   ========================================================================== */
+.howto-card {
+  width: min(740px, 94vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 14px 20px;
+  gap: 10px;
+}
+
+.howto-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.howto-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--surface-soft);
+  border: 3px solid var(--navy);
+  border-radius: 16px;
+  padding: 9px 13px;
+}
+.howto-ico {
+  font-size: 1.85rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.howto-item strong {
+  display: block;
+  font-size: 1.12rem;
+  font-weight: 900;
+  margin-bottom: 3px;
+}
+.howto-item p {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--navy-soft);
+}
+
+/* ==========================================================================
+   RWD 響應式微調（教室大螢幕 1366/1920 ＋ 平板橫式 1024 ＋ 窄視窗 600 ＋ 手機 390）
    ========================================================================== */
 @media (max-width: 1120px) {
   .title-hero {
     background-position: 74% center;
   }
   .title-left-panel {
-    width: min(50%, 470px);
+    width: min(52%, 490px);
   }
   .board-center {
     padding: 6px 10px 8px;
@@ -2537,16 +2688,12 @@ body.modal-open .goal-aura {
   }
   .mode-tag { display: none; }
   .board-mascot-svg {
-    height: min(124px, 17vh);
-    width: min(116px, 16vh);
+    height: min(118px, 16vh);
+    width: min(110px, 15vh);
   }
   .goal-artwork {
-    width: min(172px, 21vh);
-    height: min(158px, 19.5vh);
-  }
-  .team-hud-chip {
-    padding: 3px 8px 3px 5px;
-    font-size: 0.78rem;
+    width: min(162px, 20vh);
+    height: min(148px, 18.5vh);
   }
   .team-chip-ico {
     width: 24px;
@@ -2555,15 +2702,11 @@ body.modal-open .goal-aura {
   .dice-roll-btn {
     padding: 6px 22px 6px 12px;
     min-height: 50px;
-    font-size: 1.15rem;
+    font-size: 1.18rem;
   }
   .dice-cube {
     width: 38px;
     height: 38px;
-  }
-  .current-turn-pill {
-    padding: 4px 10px 4px 6px;
-    font-size: 0.85rem;
   }
 }
 
@@ -2576,17 +2719,145 @@ body.modal-open .goal-aura {
   }
 }
 
+/* 窄視窗（~480–860px）與手機直屏：棋盤保持可水平捲動、絕不擠壓或裁切按鈕 */
+@media (max-width: 860px) {
+  #game-screen {
+    padding: 6px;
+  }
+  .board-scroll-wrap {
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 18px;
+  }
+  .board-grid {
+    min-width: 920px;
+    min-height: 620px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* 封面頁改為上下直式滿寬排版 */
+  #title-screen {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+  .title-hero {
+    min-height: 100dvh;
+    background-position: 78% top;
+    justify-content: flex-start;
+    padding: 14px 16px 28px;
+    gap: 18px;
+  }
+  .title-hero::before {
+    background: linear-gradient(180deg, rgba(16, 86, 166, 0.45) 0%, rgba(16, 86, 166, 0.68) 65%, rgba(16, 86, 166, 0.78) 100%);
+  }
+  .title-top-bar {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .title-top-btns {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .title-left-panel {
+    width: 100%;
+    max-width: 100%;
+    align-items: center;
+    text-align: center;
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+  .title-lead {
+    max-width: 100%;
+    width: 100%;
+  }
+  .btn-hero-enter {
+    width: 100%;
+    max-width: 340px;
+    padding: 15px 28px;
+  }
+
+  /* 開局設定頁標頭垂直堆疊，徹底避免標題被壓窄 */
+  #setup-screen {
+    padding: 10px 12px 24px;
+    align-items: flex-start;
+  }
+  .setup-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 14px;
+    gap: 10px;
+  }
+  .setup-title-box {
+    width: 100%;
+  }
+  .title-badges {
+    justify-content: center;
+  }
+  .setup-top-actions {
+    width: 100%;
+    justify-content: center;
+    align-self: center;
+    flex-wrap: wrap;
+  }
+  .team-names-grid,
+  .mode-choice-grid,
+  .goal-choice-grid {
+    grid-template-columns: 1fr;
+  }
+  .target-star-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* 題目卡手機版標頭與按鈕防擠壓 */
+  .q-header {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .q-header-right {
+    margin-left: auto;
+    flex-wrap: nowrap;
+  }
+  .btn-tts {
+    padding: 8px 14px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 680px) {
   .detective-clues-grid { grid-template-columns: 1fr; }
   .clue-card-btn { min-height: 92px; }
   .orchard-stage { grid-template-columns: 1fr; }
   .rating-buttons { grid-template-columns: 1fr; }
-  .q-footer { flex-wrap: wrap; justify-content: center; }
+  .q-footer { flex-wrap: wrap; justify-content: center; gap: 10px; padding: 10px 12px; }
+  .q-mascot-mini { width: 54px; height: 60px; }
   .help-options { grid-template-columns: 1fr; }
+  .form-grid-2 { grid-template-columns: 1fr; }
+  .tf-buttons-row { flex-direction: column; align-items: center; }
+  .tf-btn { width: 100%; max-width: 100%; }
+}
+
+/* 手機直式螢幕進入棋盤時顯示友善橫屏提示條 */
+@media (max-width: 680px) and (orientation: portrait), (max-width: 500px) {
+  .portrait-tip-banner:not(.dismissed) {
+    display: flex;
+  }
 }
 
 /* ==========================================================================
-   低年級注音字體模式（BpmfZihiKaiStd，關閉模擬粗體以保持注音銳利清晰）
+   低年級注音字體模式（BpmfZihiKaiStd：絕不縮小字體，移除粗外框防糊）
    ========================================================================== */
 body.zhuyin-on {
   --font-main: "BpmfZihiKaiStd", "Zen Maru Gothic", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
@@ -2600,62 +2871,46 @@ body.zhuyin-on textarea {
   font-synthesis-weight: none;
 }
 
+/* 封面大標題開啟注音時改用深藍多層陰影取代粗外框，保持注音筆畫清晰銳利 */
 body.zhuyin-on .title-main-heading {
-  font-size: clamp(2.6rem, 4.8vw, 4.3rem);
-  letter-spacing: 0;
-  -webkit-text-stroke: 2px var(--navy);
-  text-shadow: 0 6px 0 var(--navy), 0 12px 22px rgba(15, 42, 74, 0.35);
-}
-
-body.zhuyin-on .title-sub-ribbon {
-  font-size: clamp(1.25rem, 2vw, 1.85rem);
+  letter-spacing: 0.5px;
+  -webkit-text-stroke: 0;
+  text-shadow:
+    0 3px 0 var(--navy),
+    0 -2px 0 var(--navy),
+    2px 0 0 var(--navy),
+    -2px 0 0 var(--navy),
+    2px 2px 0 var(--navy),
+    -2px 2px 0 var(--navy),
+    0 7px 0 var(--navy),
+    0 12px 24px rgba(15, 42, 74, 0.42);
 }
 
 body.zhuyin-on .title-lead,
 body.zhuyin-on .speech-bubble,
+body.zhuyin-on .goal-caption,
 body.zhuyin-on .q-sub-tip,
 body.zhuyin-on .clue-revealed-text,
 body.zhuyin-on .orchard-cue-text,
 body.zhuyin-on .tf-explain-box,
 body.zhuyin-on .twist-setup-box,
 body.zhuyin-on .twist-reveal-box,
-body.zhuyin-on .help-result-box {
-  line-height: 1.62;
+body.zhuyin-on .help-result-box,
+body.zhuyin-on .howto-item p {
+  line-height: 1.65;
 }
 
 body.zhuyin-on .q-main-prompt {
-  font-size: clamp(1.4rem, 2.3vw, 2.1rem);
-  line-height: 1.72;
+  font-size: clamp(1.55rem, 2.5vw, 2.3rem);
+  line-height: 1.75;
 }
 
 body.zhuyin-on .tile-label {
-  font-size: clamp(0.7rem, 0.94vw, 0.96rem);
-  letter-spacing: -0.4px;
-}
-
-body.zhuyin-on .stage-name-pill {
-  font-size: clamp(0.66rem, 0.8vw, 0.82rem);
-}
-
-body.zhuyin-on .team-hud-chip {
-  font-size: clamp(0.76rem, 0.95vw, 0.94rem);
-  padding: 4px 9px 4px 5px;
-}
-
-body.zhuyin-on .dice-roll-btn {
-  font-size: clamp(1.12rem, 1.6vw, 1.52rem);
-  padding: 7px 24px 7px 13px;
-}
-
-body.zhuyin-on .current-turn-pill {
-  font-size: clamp(0.8rem, 1vw, 1.02rem);
+  font-size: clamp(16px, 1.24vw, 18.5px);
+  letter-spacing: 0;
+  line-height: 1.22;
 }
 
 body.zhuyin-on .rate-label {
-  font-size: clamp(0.8rem, 1.02vw, 0.98rem);
-}
-
-body.zhuyin-on .clue-badge {
-  font-size: 0.82rem;
-  padding: 2px 9px;
+  font-size: clamp(16.5px, 1.22vw, 18px);
 }
